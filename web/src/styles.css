@@ -440,7 +440,7 @@ aside .brand { padding: 4px 10px }
 }
 .profile svg { color: var(--muted); width: 20px; height: 20px }
 
-.mobile-profile, .mobile-brand, .bottom, .mobile-add, .print-heading { display: none }
+.mobile-profile, .mobile-brand, .bottom, .mobile-add, .print-heading, .print-only-sheets { display: none }
 .workspace { padding-left: 232px }
 .main { max-width: 1160px; margin: 0 auto; padding: 28px clamp(24px, 4vw, 56px) 64px }
 .app-head { margin-bottom: 24px; min-height: 44px; gap: 12px }
@@ -641,6 +641,7 @@ dialog {
   max-height: 89dvh;
   overscroll-behavior: contain;
 }
+dialog.wide { max-width: min(680px, 94vw) }
 dialog::backdrop { background: rgba(22, 24, 23, 0.45); backdrop-filter: blur(4px) }
 .modal-body { padding: 0 22px 22px }
 .modal-head {
@@ -822,6 +823,7 @@ dialog::backdrop { background: rgba(22, 24, 23, 0.45); backdrop-filter: blur(4px
 
 .store { color: var(--ink); font-size: 16px; font-weight: 700; gap: 8px }
 .store svg { color: var(--muted); width: 18px; height: 18px }
+.shopping-group { gap: 10px }
 .shopping-line { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; font-variant-numeric: tabular-nums }
 .shopping-line > div { flex-wrap: wrap; gap: 4px }
 .shopping-line > div + div { margin: 4px 0 8px }
@@ -1113,6 +1115,7 @@ dialog::backdrop { background: rgba(22, 24, 23, 0.45); backdrop-filter: blur(4px
   .workspace, .main { padding: 0 }
   :root, body { background: #FFFFFF }
   .print-heading { display: block; font-size: 18px; font-weight: 700; margin-bottom: 12px }
+  .print-only-sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px }
   .card { break-inside: avoid; box-shadow: none; border: 1px solid #CCCCCC }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }

@@ -1,0 +1,417 @@
+/* 재사용 목록/표 컴포넌트 (v11 목록형 개편) — styles.css 디자인 토큰만 사용 */
+.dl {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dl.dl-plain {
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.dl-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 데스크톱 열 머리글 */
+.dl-head {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  min-height: 38px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dl-head-cell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.dl-head-cell.align-right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.dl-head-cell.align-center {
+  justify-content: center;
+  text-align: center;
+}
+
+.dl-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dl-sort-btn:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.dl-sort-btn.active {
+  color: var(--pine);
+}
+
+.dl-sort-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+/* 분류 묶음 머리글 */
+.dl-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  letter-spacing: -0.01em;
+}
+
+.dl-group-head:not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+
+.dl-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dl-group-count {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.dl-group-right {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+/* 행 (데스크톱 표 형태) */
+.dl-row {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.dl-row:last-child {
+  border-bottom: 0;
+}
+
+.dl-row.dl-clickable {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .dl-row.dl-clickable:hover {
+    background: var(--paper);
+  }
+}
+
+.dl-row.dl-selected {
+  background: var(--mint);
+}
+
+.dl-row.dl-tone-danger {
+  background: var(--danger-soft);
+}
+
+.dl-row.dl-tone-warn {
+  background: var(--peach);
+}
+
+.dl-row.dl-tone-muted {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.dl-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.dl-cell.align-right {
+  text-align: right;
+  justify-self: end;
+}
+
+.dl-cell.align-center {
+  text-align: center;
+  justify-self: center;
+}
+
+/* 모바일 2줄 요약 레이아웃 (데스크톱에서는 숨김) */
+.dl-mobile {
+  display: none;
+}
+
+/* 모바일 정렬 바 (필요 시 표시) */
+.dl-mobile-sort {
+  display: none;
+}
+
+/* 상태 점 배지 (목록 내부용 초소형) */
+.dl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+}
+
+.dl-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pine);
+  flex-shrink: 0;
+}
+
+.dl-status.danger {
+  color: var(--clay);
+}
+.dl-status.danger::before {
+  background: var(--clay);
+}
+
+.dl-status.warn {
+  color: var(--warn);
+}
+.dl-status.warn::before {
+  background: var(--warn);
+}
+
+.dl-status.muted {
+  color: var(--muted);
+}
+.dl-status.muted::before {
+  background: var(--muted);
+}
+
+/* 행 내 텍스트 유틸 */
+.dl-title {
+  font-weight: 650;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.dl-sub {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.dl-danger-text {
+  color: var(--clay);
+  font-weight: 700;
+}
+
+.dl-warn-text {
+  color: var(--warn);
+  font-weight: 650;
+}
+
+.dl-accent-text {
+  color: var(--pine);
+  font-weight: 700;
+}
+
+.dl-strike {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+/* 모바일 (<= 700px): 2줄 이내 촘촘한 행 목록 — 360px 화면에서 8행 이상 표시 */
+@media (max-width: 700px) {
+  .dl-head,
+  .dl-cell {
+    display: none;
+  }
+
+  .dl-group-head {
+    padding: 5px 12px;
+    font-size: 11px;
+  }
+
+  .dl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    min-height: 46px;
+  }
+
+  .dl-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dl-m-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .dl-m-primary {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--ink);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dl-m-secondary {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dl-m-secondary > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dl-m-sep {
+    flex-shrink: 0;
+    color: var(--line-strong);
+  }
+
+  .dl-m-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .dl-m-right-main {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ink);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .dl-m-right-sub {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .dl-m-chevron {
+    color: var(--line-strong);
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    margin-left: -2px;
+  }
+}
+
+@media (max-width: 375px) {
+  .dl-row {
+    padding: 5px 10px;
+    min-height: 45px;
+  }
+
+  .dl-group-head {
+    padding: 4px 10px;
+  }
+
+  .dl-m-primary {
+    font-size: 13.5px;
+  }
+
+  .dl-m-secondary {
+    font-size: 11.5px;
+  }
+
+  .dl-m-right-main {
+    font-size: 12.5px;
+  }
+}
+
+@media print {
+  .dl {
+    box-shadow: none;
+    border: 1px solid #CCCCCC;
+  }
+  .dl-head {
+    display: grid !important;
+  }
+  .dl-cell {
+    display: block !important;
+  }
+  .dl-mobile {
+    display: none !important;
+  }
+  .dl-row {
+    display: grid !important;
+    min-height: auto;
+    padding: 6px 10px;
+  }
+}

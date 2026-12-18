@@ -4,6 +4,26 @@
 .mg .mg-filter input[type=search] { padding-left: 40px }
 .mg-filter svg { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: var(--muted); pointer-events: none }
 
+.mg-summary {
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  gap: 8px;
+}
+.mg-summary-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.mg-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .mg-details { border-top: 1px solid var(--line); padding-top: 12px }
 .mg-details summary {
   font-size: 13px;
@@ -76,6 +96,142 @@
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+}
+
+/* 레시피 목록-상세 레이아웃 */
+.rcp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.rcp-master,
+.rcp-detail { min-width: 0 }
+.rcp-back-btn { display: none; align-self: flex-start }
+.rcp-method {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+/* 레시피 편집 모달: 재료 추가 & 표형 편집 */
+.rcp-add-box {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  gap: 8px;
+}
+.rcp-add-filters {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 8px;
+}
+.rcp-add-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.rcp-edit-table {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface);
+}
+.rcp-edit-head,
+.rcp-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 56px 44px;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+}
+.rcp-edit-head {
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.rcp-edit-head .align-right { text-align: right }
+.rcp-edit-head .align-center { text-align: center }
+.rcp-edit-body {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.rcp-edit-row {
+  border-bottom: 1px solid var(--line);
+}
+.rcp-edit-row:last-child { border-bottom: 0 }
+.rcp-edit-row select,
+.rcp-edit-row input {
+  padding: 6px 8px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.rcp-edit-ratio {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+.rcp-edit-foot {
+  padding: 9px 12px;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 960px) {
+  .rcp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rcp-layout:not(.has-mobile-detail) .rcp-detail {
+    display: none;
+  }
+  .rcp-layout:not(.has-mobile-detail) .rcp-master .dl-row.dl-selected {
+    background: var(--surface);
+  }
+  .rcp-layout.has-mobile-detail .rcp-master {
+    display: none;
+  }
+  .rcp-layout.has-mobile-detail .rcp-back-btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 700px) {
+  .mg-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .mg-filter-row::-webkit-scrollbar { display: none }
+  .mg-filter-row .filter-chip { flex-shrink: 0 }
+}
+
+@media (max-width: 520px) {
+  .rcp-add-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rcp-edit-head,
+  .rcp-edit-row {
+    grid-template-columns: minmax(0, 1fr) 76px 46px 44px;
+    gap: 4px;
+    padding: 5px 6px;
+  }
+  .rcp-edit-row select,
+  .rcp-edit-row input {
+    padding: 6px;
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 410px) {

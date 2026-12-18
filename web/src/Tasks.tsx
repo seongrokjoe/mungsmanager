@@ -11,7 +11,7 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react'
-import { Modal, shortDate } from './ui'
+import { DataList, Modal, shortDate, type ListColumn } from './ui'
 import { AlertsPanel } from './AlertsPanel'
 import {
   MAX_TASK_DETAIL,
@@ -57,6 +57,7 @@ export default function Tasks(props: TasksProps) {
   const [actionError, setActionError] = useState('')
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<WorkTask | null>(null)
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
 
   // 모달 입력 상태
   const [title, setTitle] = useState('')
@@ -244,8 +245,75 @@ export default function Tasks(props: TasksProps) {
         : action === 'reopen'
           ? '업무를 다시 열었어요.'
           : '업무를 취소했어요.'
-    await postTask(`/api/tasks/${encodeURIComponent(task.id)}/${action}`, {}, label)
+    const result = await postTask(`/api/tasks/${encodeURIComponent(task.id)}/${action}`, {}, label)
+    if (result === 'ok') {
+      setSelectedTaskId(null)
+    }
   }
+
+  const selectedTask = selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) ?? null : null
+
+  const taskColumns: ListColumn<WorkTask>[] = useMemo(() => [
+    {
+      key: 'title',
+      label: '업무',
+      width: 'minmax(0, 1.9fr)',
+      mobileRole: 'primary',
+      sortValue: (t) => t.title,
+      render: (t) => (
+        <span className={'dl-title' + (t.status === 'cancelled' ? ' dl-strike' : '')}>
+          {t.title}
+          {t.source === 'auto' && <span className="dl-sub"> · {autoSourceLabel(t.ruleKey)}</span>}
+        </span>
+      ),
+    },
+    {
+      key: 'assignee',
+      label: '담당',
+      width: '76px',
+      align: 'center',
+      mobileRole: 'secondary',
+      sortValue: (t) => assigneeLabel(t.assignee),
+      render: (t) => <span className="dl-sub">{assigneeLabel(t.assignee)}</span>,
+    },
+    {
+      key: 'due',
+      label: '기한',
+      width: '108px',
+      align: 'right',
+      mobileRole: 'meta',
+      sortValue: (t) => t.dueDate ?? '9999-12-31',
+      render: (t) => <span className="dl-sub">{t.dueDate ? shortDate(t.dueDate) : '미지정'}</span>,
+    },
+    {
+      key: 'status',
+      label: '상태',
+      width: '92px',
+      align: 'center',
+      mobileRole: 'right',
+      sortValue: (t) => {
+        if (t.status !== 'open') return t.status === 'done' ? 4 : 5
+        const due = classifyDueDate(today, t.dueDate)
+        return due.status === 'overdue' ? 0 : due.status === 'today' ? 1 : 2
+      },
+      render: (t) => {
+        if (t.status !== 'open') {
+          return <span className="dl-status muted">{statusText[t.status] ?? t.status}</span>
+        }
+        const due = classifyDueDate(today, t.dueDate)
+        return (
+          <span
+            className={
+              'dl-status ' +
+              (due.status === 'overdue' ? 'danger' : due.status === 'today' ? 'warn' : 'muted')
+            }
+          >
+            {due.label}
+          </span>
+        )
+      },
+    },
+  ], [today])
 
   function formatBookingOption(b: (typeof workshop.bookings)[number]): string {
     const dog = dogMap.get(b.dogId)
@@ -337,182 +405,200 @@ export default function Tasks(props: TasksProps) {
               : '진행 중인 업무가 없어요.'}
           </div>
         ) : (
-          <div className="tsk-list">
-            {visibleTasks.map((task) => {
-              const due = classifyDueDate(today, task.dueDate)
-              const isOpen = task.status === 'open'
-              const isAuto = task.source === 'auto'
-              const allowComplete = canCompleteTask(task, session.role)
-              const allowEdit = canEditTask(task, session.role, session.name)
-              const allowCancel = canCancelTask(task, session.role)
-              const allowReopen = canReopenTask(task, session.role, session.name)
-              const linkedBooking = task.bookingId ? bookingMap.get(task.bookingId) : undefined
-              const linkedDog = linkedBooking ? dogMap.get(linkedBooking.dogId) : undefined
-              const linkedBatch = task.batchId ? batchMap.get(task.batchId) : undefined
-
-              const cardTone = !isOpen
-                ? 'is-closed ' + (task.status === 'cancelled' ? 'is-cancelled' : '')
-                : due.status === 'overdue'
-                  ? 'is-overdue'
-                  : due.status === 'today'
-                    ? 'is-today'
-                    : ''
-
-              return (
-                <article key={task.id} className={`tsk-item ${cardTone}`}>
-                  <div className="tsk-item-body">
-                    <div className="tsk-item-badges">
-                      {isOpen ? (
-                        <span
-                          className={
-                            'tsk-badge ' +
-                            (due.status === 'overdue'
-                              ? 'danger'
-                              : due.status === 'today'
-                                ? 'warn'
-                                : 'muted')
-                          }
-                        >
-                          {due.label}
-                        </span>
-                      ) : (
-                        <span className="tsk-badge muted">
-                          {statusText[task.status] ?? task.status}
-                        </span>
-                      )}
-
-                      <span className="tsk-badge muted">
-                        담당 {assigneeLabel(task.assignee)}
-                      </span>
-
-                      {isAuto && (
-                        <span className="tsk-badge auto">
-                          <Bot size={12} />
-                          {autoSourceLabel(task.ruleKey)}
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="tsk-item-title">{task.title}</h3>
-                    {task.detail && <p className="tsk-item-detail">{task.detail}</p>}
-
-                    <div className="tsk-item-meta num">
-                      {task.dueDate && (
-                        <span className="row" style={{ gap: '4px' }}>
-                          <CalendarDays size={14} />
-                          기한 {shortDate(task.dueDate)}
-                        </span>
-                      )}
-                      <span>등록 {task.createdBy}</span>
-                      {task.status === 'done' && task.completedBy && (
-                        <span>
-                          · 완료 {task.completedBy} ({formatCompletedAt(task.completedAt)})
-                        </span>
-                      )}
-                    </div>
-
-                    {/* 관련 예약 · 생산 · 구매 · LOT 바로가기 */}
-                    {(linkedBooking || linkedBatch || task.purchaseId || task.lotId) && (
-                      <div className="row wrap" style={{ gap: 'var(--t-xs)' }}>
-                        {linkedBooking && (
-                          <button
-                            type="button"
-                            className="tsk-link-chip num"
-                            onClick={() =>
-                              openConsult
-                                ? openConsult(linkedBooking.id)
-                                : go('consult')
-                            }
-                          >
-                            수업 · {linkedDog?.name ?? linkedBooking.dogId} (
-                            {linkedBooking.date.slice(5)} {linkedBooking.time})
-                          </button>
-                        )}
-                        {linkedBatch && (
-                          <button
-                            type="button"
-                            className="tsk-link-chip"
-                            onClick={() => go('production')}
-                          >
-                            생산 · {linkedBatch.name}
-                          </button>
-                        )}
-                        {task.purchaseId && (
-                          <button
-                            type="button"
-                            className="tsk-link-chip"
-                            onClick={() => go('shopping')}
-                          >
-                            구매 요청 확인
-                          </button>
-                        )}
-                        {task.lotId && (
-                          <button
-                            type="button"
-                            className="tsk-link-chip"
-                            onClick={() => go('inventory')}
-                          >
-                            LOT · 소비기한 확인
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {(allowComplete || allowEdit || allowCancel || allowReopen) && (
-                    <div className="tsk-item-actions">
-                      {allowComplete && (
-                        <button
-                          type="button"
-                          className="btn small primary"
-                          disabled={isBusy}
-                          onClick={() => void handleStatusAction(task, 'complete')}
-                        >
-                          <CheckCircle2 size={15} />
-                          완료
-                        </button>
-                      )}
-                      {allowEdit && (
-                        <button
-                          type="button"
-                          className="btn small"
-                          disabled={isBusy}
-                          onClick={() => openEditModal(task)}
-                        >
-                          <PencilLine size={15} />
-                          수정
-                        </button>
-                      )}
-                      {allowCancel && (
-                        <button
-                          type="button"
-                          className="btn small danger"
-                          disabled={isBusy}
-                          onClick={() => void handleStatusAction(task, 'cancel')}
-                        >
-                          <XCircle size={15} />
-                          취소
-                        </button>
-                      )}
-                      {allowReopen && (
-                        <button
-                          type="button"
-                          className="btn small"
-                          disabled={isBusy}
-                          onClick={() => void handleStatusAction(task, 'reopen')}
-                        >
-                          <RotateCcw size={15} />
-                          다시 열기
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </article>
-              )
-            })}
-          </div>
+          <DataList
+            plain
+            ariaLabel="업무 목록"
+            columns={taskColumns}
+            items={visibleTasks}
+            rowKey={(t) => t.id}
+            rowClassName={(t) => {
+              if (t.status !== 'open') return 'dl-tone-muted'
+              const due = classifyDueDate(today, t.dueDate)
+              if (due.status === 'overdue') return 'dl-tone-danger'
+              if (due.status === 'today') return 'dl-tone-warn'
+              return undefined
+            }}
+            onRowClick={(t) => setSelectedTaskId(t.id)}
+          />
         )}
       </section>
+
+      {/* 업무 상세 및 처리 모달 */}
+      {selectedTask && (() => {
+        const task = selectedTask
+        const due = classifyDueDate(today, task.dueDate)
+        const isOpen = task.status === 'open'
+        const isAuto = task.source === 'auto'
+        const allowComplete = canCompleteTask(task, session.role)
+        const allowEdit = canEditTask(task, session.role, session.name)
+        const allowCancel = canCancelTask(task, session.role)
+        const allowReopen = canReopenTask(task, session.role, session.name)
+        const linkedBooking = task.bookingId ? bookingMap.get(task.bookingId) : undefined
+        const linkedDog = linkedBooking ? dogMap.get(linkedBooking.dogId) : undefined
+        const linkedBatch = task.batchId ? batchMap.get(task.batchId) : undefined
+
+        return (
+          <Modal title="업무 상세" onClose={() => setSelectedTaskId(null)}>
+            <div className="stack">
+              <div className="tsk-item-badges">
+                {isOpen ? (
+                  <span
+                    className={
+                      'tsk-badge ' +
+                      (due.status === 'overdue'
+                        ? 'danger'
+                        : due.status === 'today'
+                          ? 'warn'
+                          : 'muted')
+                    }
+                  >
+                    {due.label}
+                  </span>
+                ) : (
+                  <span className="tsk-badge muted">
+                    {statusText[task.status] ?? task.status}
+                  </span>
+                )}
+                <span className="tsk-badge muted">담당 {assigneeLabel(task.assignee)}</span>
+                {isAuto && (
+                  <span className="tsk-badge auto">
+                    <Bot size={12} />
+                    {autoSourceLabel(task.ruleKey)}
+                  </span>
+                )}
+              </div>
+
+              <h3 className={'tsk-item-title' + (task.status === 'cancelled' ? ' dl-strike' : '')}>
+                {task.title}
+              </h3>
+
+              {task.detail && <p className="tsk-item-detail">{task.detail}</p>}
+
+              <div className="tsk-item-meta num">
+                {task.dueDate && (
+                  <span className="row" style={{ gap: '4px' }}>
+                    <CalendarDays size={14} />
+                    기한 {shortDate(task.dueDate)}
+                  </span>
+                )}
+                <span>등록 {task.createdBy}</span>
+                {task.status === 'done' && task.completedBy && (
+                  <span>
+                    · 완료 {task.completedBy} ({formatCompletedAt(task.completedAt)})
+                  </span>
+                )}
+              </div>
+
+              {(linkedBooking || linkedBatch || task.purchaseId || task.lotId) && (
+                <div className="row wrap" style={{ gap: 'var(--t-xs)' }}>
+                  {linkedBooking && (
+                    <button
+                      type="button"
+                      className="tsk-link-chip num"
+                      onClick={() => {
+                        setSelectedTaskId(null)
+                        if (openConsult) openConsult(linkedBooking.id)
+                        else go('consult')
+                      }}
+                    >
+                      수업 · {linkedDog?.name ?? linkedBooking.dogId} (
+                      {linkedBooking.date.slice(5)} {linkedBooking.time})
+                    </button>
+                  )}
+                  {linkedBatch && (
+                    <button
+                      type="button"
+                      className="tsk-link-chip"
+                      onClick={() => {
+                        setSelectedTaskId(null)
+                        go('production')
+                      }}
+                    >
+                      생산 · {linkedBatch.name}
+                    </button>
+                  )}
+                  {task.purchaseId && (
+                    <button
+                      type="button"
+                      className="tsk-link-chip"
+                      onClick={() => {
+                        setSelectedTaskId(null)
+                        go('shopping')
+                      }}
+                    >
+                      구매 요청 확인
+                    </button>
+                  )}
+                  {task.lotId && (
+                    <button
+                      type="button"
+                      className="tsk-link-chip"
+                      onClick={() => {
+                        setSelectedTaskId(null)
+                        go('stock')
+                      }}
+                    >
+                      재고 확인
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {(allowComplete || allowEdit || allowCancel || allowReopen) && (
+                <div className="tsk-item-actions">
+                  {allowComplete && (
+                    <button
+                      type="button"
+                      className="btn small primary"
+                      disabled={isBusy}
+                      onClick={() => void handleStatusAction(task, 'complete')}
+                    >
+                      <CheckCircle2 size={15} />
+                      완료
+                    </button>
+                  )}
+                  {allowEdit && (
+                    <button
+                      type="button"
+                      className="btn small"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setSelectedTaskId(null)
+                        openEditModal(task)
+                      }}
+                    >
+                      <PencilLine size={15} />
+                      수정
+                    </button>
+                  )}
+                  {allowCancel && (
+                    <button
+                      type="button"
+                      className="btn small danger"
+                      disabled={isBusy}
+                      onClick={() => void handleStatusAction(task, 'cancel')}
+                    >
+                      <XCircle size={15} />
+                      취소
+                    </button>
+                  )}
+                  {allowReopen && (
+                    <button
+                      type="button"
+                      className="btn small"
+                      disabled={isBusy}
+                      onClick={() => void handleStatusAction(task, 'reopen')}
+                    >
+                      <RotateCcw size={15} />
+                      다시 열기
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </Modal>
+        )
+      })()}
 
       {/* 업무 추가 / 수정 모달 */}
       {editorOpen && (
