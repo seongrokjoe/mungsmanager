@@ -29,7 +29,7 @@ public static partial class Domain
         {
             var expired = string.CompareOrdinal(lot.ExpiresAt, today) < 0;
             alerts.Add(new("expiry", expired ? "danger" : "warn", expired ? "소비기한 경과" : "소비기한 임박",
-                $"{names[lot.IngredientId]} · {lot.ExpiresAt} · {lot.Remaining:0.######}g", lot.Id, "stock"));
+                $"{names[lot.IngredientId]} · {lot.ExpiresAt} · {lot.Remaining:0.######}g", lot.Id, "inventory"));
         }
 
         if (role is "owner" or "admin")

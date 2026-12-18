@@ -23,7 +23,6 @@ export function Dashboard(props:ScheduleProps) {
   const shortage=plan.needs.filter(n=>n.shortage>0)
   const count=bookings.filter(b=>b.status==='planned').length
   const warn=plan.sheets.filter(s=>s.warnings.length&&bookings.some(b=>b.id===s.id&&b.status==='planned'))
-  const pending=w.purchases.filter(p=>p.status==='ApprovalRequired').length
   const items=[
     ['bookings',ClipboardList,'수업 예정',count,'팀'],
     ['production',Package,'생산 예정',batches.filter(b=>b.status==='planned').length,'건'],
@@ -81,10 +80,7 @@ export function Dashboard(props:ScheduleProps) {
         {shortage.length>0&&<button className="reminder stock-note row" onClick={()=>go('shopping')}>
           <ShoppingBasket/><span><strong>재료 {shortage.length}종 구매 필요</strong><small>{shortage.map(s=>w.ingredients.find(i=>i.id===s.ingredientId)?.name).join(', ')}</small></span><ChevronRight size={17}/>
         </button>}
-        {!!pending&&<button className="reminder row" onClick={()=>go('shopping')}><ShoppingBasket/>
-          <span><strong>구매 승인 대기 {pending}건</strong><small>장보기에서 확인해 주세요.</small></span><ChevronRight/>
-        </button>}
-        {!warn.length&&!shortage.length&&!pending&&<p className="empty">오늘은 확인할 알림이 없어요.</p>}
+        {!warn.length&&!shortage.length&&<p className="empty">오늘은 확인할 알림이 없어요.</p>}
         <button className="text-btn" onClick={()=>go('stock')}>재고 관리하기<ChevronRight/></button>
       </section>
     </div>
