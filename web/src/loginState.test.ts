@@ -26,18 +26,30 @@ describe('fetchAppMode', () => {
     await expect(fetchAppMode(mockFetch)).resolves.toBe('production')
   })
 
-  it('falls back to trial on 404, 500, invalid JSON, or network failure', async () => {
+  it('reads mode from a 503 body so a degraded production server is not mistaken for trial', async () => {
+    const degraded = (async () =>
+      new Response(JSON.stringify({ connected: false, provider: 'postgresql', version: '1.0', mode: 'production' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch
+    await expect(fetchAppMode(degraded)).resolves.toBe('production')
+  })
+
+  it('treats only 404 (server without health) as trial', async () => {
     const notFound = (async () => new Response('Not Found', { status: 404 })) as typeof fetch
+    await expect(fetchAppMode(notFound)).resolves.toBe('trial')
+  })
+
+  it('returns unreachable on 500 without mode, invalid JSON, or network failure', async () => {
     const serverErr = (async () => new Response('Error', { status: 500 })) as typeof fetch
     const badJson = (async () => new Response('not-json', { status: 200 })) as typeof fetch
     const networkErr = (async () => {
       throw new TypeError('Failed to fetch')
     }) as typeof fetch
 
-    await expect(fetchAppMode(notFound)).resolves.toBe('trial')
-    await expect(fetchAppMode(serverErr)).resolves.toBe('trial')
-    await expect(fetchAppMode(badJson)).resolves.toBe('trial')
-    await expect(fetchAppMode(networkErr)).resolves.toBe('trial')
+    await expect(fetchAppMode(serverErr)).resolves.toBe('unreachable')
+    await expect(fetchAppMode(badJson)).resolves.toBe('unreachable')
+    await expect(fetchAppMode(networkErr)).resolves.toBe('unreachable')
   })
 })
 

@@ -74,7 +74,8 @@ async function postLogin(role: string, pin: string): Promise<Session> {
 }
 
 export default function Login({ signedIn }: { signedIn: (session: Session) => void }) {
-  const [mode, setMode] = useState<AppMode | null>(null)
+  const [mode, setMode] = useState<AppMode | 'unreachable' | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [selectedRole, setSelectedRole] = useState<Session['role']>('owner')
   const [pin, setPin] = useState('')
   const [pending, setPending] = useState(false)
@@ -83,13 +84,14 @@ export default function Login({ signedIn }: { signedIn: (session: Session) => vo
 
   useEffect(() => {
     let active = true
+    setMode(null)
     fetchAppMode().then((detected) => {
       if (active) setMode(detected)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [attempt])
 
   async function submitLogin(role: Session['role'], secretPin: string) {
     setPending(true)
@@ -147,6 +149,13 @@ export default function Login({ signedIn }: { signedIn: (session: Session) => vo
             <div className="login-checking stack" aria-live="polite">
               <LoaderCircle size={22} className="spin muted" aria-hidden="true" />
               <p className="small muted">로그인 환경을 확인하는 중…</p>
+            </div>
+          ) : mode === 'unreachable' ? (
+            <div className="login-checking stack" role="alert">
+              <p className="warning">공방 서버의 상태를 확인하지 못했어요. PC 서버 실행과 네트워크를 확인해 주세요.</p>
+              <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+                다시 확인
+              </button>
             </div>
           ) : mode === 'production' ? (
             <>

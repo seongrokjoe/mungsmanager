@@ -15,7 +15,13 @@ export function resolveAppMode(health: HealthInfo | null | undefined): AppMode {
   return health?.mode === 'production' ? 'production' : 'trial'
 }
 
-export async function fetchAppMode(fetchImpl: typeof fetch = fetch): Promise<AppMode> {
+/**
+ * 'unreachable'은 서버 응답이 없거나 모드를 알 수 없는 상태다. 운영 서버를 체험으로 오인해
+ * 체험 PIN으로 로그인 실패(잠금)를 일으키지 않도록 화면은 재시도를 안내한다.
+ * 서버는 DB 장애(503)에도 본문에 mode를 담으므로 상태 코드와 관계없이 mode를 먼저 읽는다.
+ * health가 없는 구버전 서버(404)만 체험으로 본다.
+ */
+export async function fetchAppMode(fetchImpl: typeof fetch = fetch): Promise<AppMode | 'unreachable'> {
   try {
     const response = await fetchImpl('/api/health', {
       method: 'GET',
@@ -24,11 +30,12 @@ export async function fetchAppMode(fetchImpl: typeof fetch = fetch): Promise<App
         ? AbortSignal.timeout(5000)
         : undefined,
     })
-    if (!response.ok) return 'trial'
     const data = (await response.json().catch(() => null)) as HealthInfo | null
-    return resolveAppMode(data)
+    if (data?.mode === 'production' || data?.mode === 'trial') return data.mode
+    if (response.status === 404) return 'trial'
+    return 'unreachable'
   } catch {
-    return 'trial'
+    return 'unreachable'
   }
 }
 
