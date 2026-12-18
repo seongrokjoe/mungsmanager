@@ -5,7 +5,7 @@ import {
   ArrowRight, BarChart3, BookOpen, CalendarDays, ShoppingBag, ChefHat, ChevronRight,
   CircleUserRound, ClipboardList, CookingPot, Dog, Ellipsis, History, House,
   LoaderCircle, LogOut, Package, Plus, RefreshCw, ShieldCheck, ShoppingBasket,
-  Sparkles, UsersRound, Smartphone, NotebookPen, Layers, type LucideIcon
+  Sparkles, UsersRound, Smartphone, NotebookPen, Layers, ClipboardCheck, type LucideIcon
 } from 'lucide-react'
 import type { Page, Props, Session, State } from './types'
 import { Modal } from './ui'
@@ -14,13 +14,15 @@ import { Dashboard, Schedule, BookingEditor } from './Bookings'
 import { Planning } from './Planning'
 import Consult from './Consult'
 import Inventory from './Inventory'
+import Tasks from './Tasks'
+import { AlertsPanel } from './AlertsPanel'
 import Reports from './Reports'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
 
 const navigation: Record<Page,[string,LucideIcon]> = {
   home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList], consult:['수업 진행',NotebookPen],
-  prep:['수업 준비',CookingPot], shopping:['장보기',ShoppingBasket], stock:['재고 관리',Package], inventory:['LOT·소비기한',Layers],
+  prep:['수업 준비',CookingPot], shopping:['장보기',ShoppingBasket], stock:['재고 관리',Package], inventory:['LOT·소비기한',Layers], tasks:['업무',ClipboardCheck],
   recipes:['레시피 관리',BookOpen], dogs:['고객 · 강아지',Dog], production:['생산 관리',ChefHat],
   orders:['주문 관리',ShoppingBag], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], more:['더보기',Ellipsis]
 }
@@ -253,12 +255,15 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
         :page==='calendar'||page==='bookings'?<Schedule {...props} addBooking={add}/>
         :page==='consult'?<Consult {...props} bookingId={consultId}/>
         :page==='inventory'?<Inventory {...props}/>
+        :page==='tasks'?<Tasks {...props}/>
         :page==='prep'||page==='shopping'?<Planning {...props}/>
         :page==='reports'?<Reports {...props}/>
-        :page==='more'? <div className="card stack">
+        :page==='more'? <div className="stack">
+          <AlertsPanel state={state} go={go} openConsult={openConsult} compact/>
+          <div className="card stack">
           <div className="between"><h2>{session.name}님</h2><button className="btn small" onClick={logout}><LogOut size={16}/>로그아웃</button></div>
           <div className="more-list">{items.map(p=>{const [name,Icon]=navigation[p];return <button className="row" key={p} onClick={()=>go(p)}><Icon size={20}/>{name}<ChevronRight size={17}/></button>})}</div>
-        </div>
+        </div></div>
         :<Management key={page} {...props}/>}
     </main>
     <nav className="bottom">{bottom.map(p=>link(p,true))}</nav>

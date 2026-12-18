@@ -5,6 +5,8 @@ import {
 } from 'lucide-react'
 import type { Booking, Menu, Props, Workshop } from './types'
 import { Modal, Period, add, dayNames, grams, monthStart, shortDate, weekStart, won } from './ui'
+import { AlertsPanel } from './AlertsPanel'
+import type { TasksState } from './tasksTypes'
 
 const sorted=(w:Workshop,from:string,to:string) => w.bookings.filter(b=>b.date>=from&&b.date<=to)
   .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
@@ -48,6 +50,7 @@ export function Dashboard(props:ScheduleProps) {
           </div>
         </button>)}
     </div>
+    {((props.state as TasksState).alerts?.length ?? 0)>0&&<AlertsPanel state={props.state} go={go} openConsult={props.openConsult} compact/>}
     <div className="overview">
       <section className="card stack">
         <div className="between"><h2>오늘의 일정</h2><button className="text-btn" onClick={()=>go('calendar')}>캘린더<ChevronRight/></button></div>
