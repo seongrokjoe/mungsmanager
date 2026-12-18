@@ -38,9 +38,7 @@ public static partial class Domain
         switch (input.Kind)
         {
             case "receive":
-                ledger.AddLot(i, grams, "receive", reason, note, input.ExpiresAt, lotNote);
-                var matched = Math.Min(i.Incoming, grams);
-                if (matched > 0) ledger.Incoming(i.Id, -matched, "입고 반영");
+                ledger.Receive(i.Id, grams, reason, note, input.ExpiresAt, lotNote);
                 break;
             case "count":
                 if (grams > i.Stock)
@@ -71,9 +69,10 @@ public static partial class Domain
     }
 
     // 한 요청의 변경만 모은 뒤 완료 상태와 함께 한 스냅샷으로 저장한다.
-    internal sealed class Ledger(Workshop w, string actor, string? bookingId = null, string? batchId = null)
+    internal sealed class Ledger(Workshop w, string actor, string? bookingId = null, string? batchId = null,
+        DateTimeOffset? now = null)
     {
-        private readonly string at = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(9))
+        private readonly string at = (now ?? DateTimeOffset.UtcNow).ToOffset(TimeSpan.FromHours(9))
             .ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
         private readonly Dictionary<string, Ingredient> ingredients = w.Ingredients.ToDictionary(i => i.Id);
         private readonly Dictionary<string, StockLot> lots = w.Lots.ToDictionary(l => l.Id);
@@ -92,7 +91,16 @@ public static partial class Domain
             Record(i.Id, null, delta, "incoming", reason, note, purchaseId);
         }
 
-        public void AddLot(Ingredient i, decimal grams, string kind, string reason, string note,
+        public string Receive(string ingredientId, decimal grams, string reason, string note, string? expiresAt, string lotNote)
+        {
+            var i = ingredients[ingredientId];
+            var lotId = AddLot(i, grams, "receive", reason, note, expiresAt, lotNote);
+            var matched = Math.Min(i.Incoming, grams);
+            if (matched > 0) Incoming(i.Id, -matched, "입고 반영");
+            return lotId;
+        }
+
+        public string AddLot(Ingredient i, decimal grams, string kind, string reason, string note,
             string? expiresAt, string lotNote)
         {
             var stock = i.Stock + grams;
@@ -101,6 +109,7 @@ public static partial class Domain
             lots.Add(id, new(id, i.Id, grams, at[..10], expiresAt, lotNote));
             ingredients[i.Id] = i with { Stock = stock };
             Record(i.Id, id, grams, kind, reason, note);
+            return id;
         }
 
         public void Take(string ingredientId, decimal grams, string kind, string reason, string note = "", string? lotId = null)

@@ -12,6 +12,7 @@ StoreSetup.AddStore(builder);
 AuthSetup.AddAuth(builder);
 // MUNGS_AI_MODE 등 설정에 따른 구현 교체 지점. 외부 AI는 아직 연결하지 않는다.
 builder.Services.AddSingleton<ISummarizer, RuleSummarizer>();
+builder.Services.AddSingleton<IReceiptReader, MockReceiptReader>();
 AutomationSetup.AddAutomation(builder);
 IntegrationSetup.AddIntegrations(builder);
 BackupSetup.AddBackup(builder);
@@ -77,7 +78,7 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
     var (revision, workshop) = await store.Read();
     workshop = workshop with
     {
-        StockMovements = [], CommerceOrders = Domain.CurrentOrders(workshop),
+        StockMovements = [], PriceHistory = [], CommerceOrders = Domain.CurrentOrders(workshop),
         PendingCommerce = [], CommerceCursor = null, CalendarCursor = null
     };
     var plan = Domain.Calculate(workshop, from, to);
@@ -87,6 +88,7 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
         workshop = workshop with
         {
             Ingredients = workshop.Ingredients.Select(i => i with { PackPrice = 0 }).ToList(),
+            Catalog = [], Receipts = [],
             Products = workshop.Products.Select(p => p with { Price = 0 }).ToList(),
             Shipments = workshop.Shipments.Select(s => s with { UnitPrice = 0 }).ToList(),
             Tasks = workshop.Tasks.Where(Domain.StaffTask).ToList(),
@@ -97,6 +99,7 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
         plan = plan with
         {
             Cost = 0, Amount = 0, Sheets = plan.Sheets.Select(s => Hide(s)!).ToList(),
+            PurchaseLines = plan.PurchaseLines.Select(Purchasing.HidePrice).ToList(), SupplierTotals = [],
             Needs = plan.Needs.Select(n => n with { Amount = 0 }).ToList()
         };
     }
@@ -115,6 +118,17 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
         purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
 });
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
+api.MapGet("/catalog/history", async (Store store, string ingredientId) =>
+{
+    var (_, w) = await store.Read();
+    if (!w.Ingredients.Any(i => i.Id == ingredientId)) throw new ArgumentException("재료를 확인해 주세요.");
+    return w.PriceHistory.Where(h => h.IngredientId == ingredientId);
+}).RequireAuthorization(p => p.RequireRole("owner", "admin"));
+api.MapPost("/receipts/preview", async (Store store, IReceiptReader reader, JsonElement body) =>
+{
+    var (revision, w) = await store.Read();
+    return Domain.PreviewReceipt(w, revision, reader.Read(body));
+}).RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/integrations", async (Store store, IntegrationSync sync) => sync.Status((await store.Read()).Workshop))
     .RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/production/monthly", async (Store store, string month) =>
@@ -132,10 +146,11 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
     "tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
     "products","production/targets","mock/orders/{id}/ship",
     "commerce/orders/{id}/confirm","commerce/orders/{id}/invoice",
-    "purchases","purchases/{id}/approve","purchases/{id}/cancel",
+    "purchases","purchases/{id}/approve","purchases/{id}/cancel","catalog","receipts/confirm",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
 {
-    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, ISummarizer summarizer, TimeProvider clock, JsonElement body) =>
+    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, ISummarizer summarizer,
+        IReceiptReader reader, TimeProvider clock, JsonElement body) =>
     {
         if (ctx.Request.Headers.TryGetValue("X-Mungs-Role",out var expectedRole)
             && ctx.User.FindFirstValue(ClaimTypes.Role) != expectedRole.ToString())
@@ -156,7 +171,8 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
                     "commerce" => Domain.CommerceAction(workshop, path, body, clock.GetUtcNow()),
                     "consultations" => Consultations.Change(workshop, path, body, actor, summarizer),
                     "purchases" => Purchasing.Change(workshop, path, body, actor, purchaseLimit),
-                    _ => Domain.Apply(workshop, path, body, actor, Domain.KoreanDay(clock))
+                    "receipts" => Domain.ConfirmReceipt(workshop, revision, body, reader, actor, clock.GetUtcNow()),
+                    _ => Domain.Apply(workshop, path, body, actor, Domain.KoreanDay(clock), clock.GetUtcNow())
                 });
             return Results.Ok(new { revision = result });
         }
@@ -166,7 +182,8 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
             return Results.Json(new { message = ex.Message }, statusCode: 403);
         }
     });
-    if (action is "recipes" or "ingredients" or "products" or "production/targets" or "purchases/{id}/approve" or "purchases/{id}/cancel")
+    if (action is "recipes" or "ingredients" or "products" or "production/targets" or "catalog" or "receipts/confirm"
+        or "purchases/{id}/approve" or "purchases/{id}/cancel")
         endpoint.RequireAuthorization(p => p.RequireRole("owner","admin"));
 }
 

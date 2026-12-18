@@ -5,7 +5,7 @@ namespace Mungs;
 
 public static partial class Domain
 {
-    private static readonly JsonSerializerOptions Input = new()
+    internal static readonly JsonSerializerOptions Input = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectNullableAnnotations = true,
@@ -13,7 +13,8 @@ public static partial class Domain
         AllowDuplicateProperties = false
     };
 
-    public static Workshop Apply(Workshop w, string action, JsonElement payload, string actor = "시스템", DateOnly? today = null)
+    public static Workshop Apply(Workshop w, string action, JsonElement payload, string actor = "시스템", DateOnly? today = null,
+        DateTimeOffset? now = null)
     {
         Require(payload.ValueKind == JsonValueKind.Object, "요청 형식을 확인해 주세요.");
 
@@ -34,8 +35,10 @@ public static partial class Domain
 
         var next = action.Split('/') switch
         {
-            ["ingredients"] => SaveIngredient(w, Read<Ingredient>("ingredient"),
-                payload.GetProperty("ingredient").TryGetProperty("loss", out _), actor),
+            ["ingredients"] => SaveIngredient(InitializeCatalog(w), Read<Ingredient>("ingredient"),
+                payload.GetProperty("ingredient").TryGetProperty("loss", out _), actor, now ?? DateTimeOffset.UtcNow),
+            ["catalog"] => SaveCatalog(InitializeCatalog(w), Read<SupplierProduct>("product"),
+                CatalogSource(Read<CatalogInput>()), now ?? DateTimeOffset.UtcNow),
             ["stock"] => Stock(w, Read<StockChange>(), actor),
             ["dogs"] => SaveDog(w, Read<Dog>("dog")),
             ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe"), payload.GetProperty("recipe").TryGetProperty("yield", out _)),
@@ -52,7 +55,7 @@ public static partial class Domain
         };
 
         // 한 건의 과도한 입력으로 이후 기간별 장보기 목록 계산이 불가능해지지 않도록 검사한다.
-        if (action is "bookings" or "batches" or "ingredients")
+        if (action is "bookings" or "batches" or "ingredients" or "catalog")
         {
             var ingredients = next.Ingredients.ToDictionary(i => i.Id);
             foreach (var part in Reserved(next))
@@ -89,7 +92,7 @@ public static partial class Domain
     private static List<T> Put<T>(List<T> list, T? previous, T item) where T : class =>
         previous is null ? [..list, item] : list.Select(x => ReferenceEquals(x, previous) ? item : x).ToList();
 
-    private static Workshop SaveIngredient(Workshop w, Ingredient i, bool hasLoss, string actor)
+    private static Workshop SaveIngredient(Workshop w, Ingredient i, bool hasLoss, string actor, DateTimeOffset now)
     {
         var old = Previous(w.Ingredients, i.Id, x => x.Id);
         Require(i.Loss is >= 0 and <= 0.9m, "손질 손실률은 0 이상 0.9 이하로 입력해 주세요.");
@@ -115,7 +118,7 @@ public static partial class Domain
             Supplier = Text(i.Supplier, "구매처", optional: true),
             Storage = Text(i.Storage, "보관 방법", optional: true)
         };
-        var next = w with { Ingredients = Put(w.Ingredients, old, saved) };
+        var next = SyncDefaultProduct(w with { Ingredients = Put(w.Ingredients, old, saved) }, old, saved, now);
         if (old != null) return next;
         var ledger = new Ledger(next, actor);
         if (saved.Stock > 0) ledger.Record(saved.Id, null, saved.Stock, "count", "최초 등록");

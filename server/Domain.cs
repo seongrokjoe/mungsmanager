@@ -62,11 +62,9 @@ public static partial class Domain
             var batches = production.GetValueOrDefault(i.Id);
             var grams = lessons + batches;
             var shortage = Math.Max(0, grams + i.Safety - i.Stock - i.Incoming);
-            var packs = decimal.Ceiling(shortage / i.PackGrams);
-            Require(packs <= int.MaxValue, $"{i.Name} 구매 수량이 너무 많아요. 생산 수량과 배수를 확인해 주세요.");
-            return new Need(i.Id, lessons, batches, grams, shortage, (int)packs, packs * i.PackPrice);
+            return new Need(i.Id, lessons, batches, grams, shortage, 0, 0);
         }).ToList();
-        return new(sheets, needs, cost, needs.Sum(n => n.Amount));
+        return Purchasing.Plan(InitializeCatalog(w), sheets, needs, cost);
     }
 
     public static List<Part> Reserved(Workshop w)

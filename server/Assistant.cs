@@ -102,10 +102,17 @@ public static partial class Assistant
             foreach (var n in plan.Needs)
             {
                 decimal grams = shortage?n.Shortage:classes?n.Classes:production?n.Production:n.Required;
-                if (grams>0) lines.Add($"{IdName(n.IngredientId)} {G(grams)}" + (shortage?$" 부족 · {n.Packs}팩":""));
+                if (grams <= 0) continue;
+                var label = $"{IdName(n.IngredientId)} {G(grams)}";
+                if (shortage)
+                {
+                    var reason = plan.Unavailable.Find(u => u.IngredientId == n.IngredientId)?.Reason;
+                    label += " 부족 · " + (reason ?? $"{n.Packs}팩");
+                }
+                lines.Add(label);
             }
             if (lines.Count==1) lines.Add("해당 재료가 없습니다.");
-            if (costs)
+            if (costs && (!shortage || plan.Unavailable.Count == 0))
                 lines.Add(shortage?$"구매 예상 {plan.Amount:N0}원":$"예정 재료비 {plan.Cost:N0}원");
             return new(revision,string.Join("\n",lines));
         }

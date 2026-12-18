@@ -245,3 +245,56 @@ v4의 `consultation` 알림 조건을 변경한다. 한국 날짜 오늘이고 �
 ### 모의 시나리오 검증
 
 `ICommerceClient`는 변경 페이지, 상세, 발주 확인, 송장 등록, 반품·교환 상태를 제공한다. `ICalendarClient`는 이벤트 등록·수정·취소와 외부 변경 조회를 제공한다. 테스트에서 `MockCommerceClient.Publish(CommerceOrder)`와 `MockCalendarClient.Publish(CalendarChange)`를 사용해 시간차, 중복, 취소, 반품·교환, 외부 일정 수정을 재현한다. `dotnet test -c Release --nologo`로 전체를 검증한다. 기존 버전 고정 테스트의 연동 주기는 끄고, 연동 테스트는 직접 주기를 실행하거나 워커를 켜서 정지·재개를 확인한다.
+
+## 구매 고도화 (계약 v7)
+
+변경 요청은 v1의 `revision`, `requestId`, 역할 헤더와 재전송 규칙을 따른다. 성공하면 `{revision}`을 받고 state를 다시 조회한다. 카탈로그 저장, 단가 이력, 영수증 미리보기와 확인은 대표·관리자 전용이다. 직원은 403을 받는다. 상품 URL은 문자열로만 저장하며 외부 접속, 사진 분석, 발주와 결제는 수행하지 않는다.
+
+### 구매처 상품과 단가
+
+| 경로 | 요청과 응답 |
+|---|---|
+| GET /api/state | `workshop.catalog`는 재료별 기본 상품과 대체 상품 목록이다. `workshop.receipts`는 확인한 영수증을 최근 순으로 제공한다. 직원에게는 두 배열이 비어 있다. `workshop.priceHistory`는 모든 역할에 빈 배열이며 전용 경로에서 조회한다. |
+| POST /api/catalog | 공통 속성과 `product` 전체를 보낸다. 최상위 `source`는 기본 `manual`, 가상 가격 변경은 `mock`이다. `receipt`는 영수증 확인 때 서버만 설정한다. |
+| GET /api/catalog/history?ingredientId=beef | 재료 ID는 필수다. 최근 변경부터 `{at, ingredientId, productId, supplier, name, oldPrice, newPrice, oldPackGrams, newPackGrams, oldUnitPrice, newUnitPrice, source}[]`를 반환한다. `at`은 한국 시각(+09:00)이다. 원/g은 변경 전후 각각의 포장 가격을 해당 시점의 포장 g으로 나눈 값이다. |
+
+- 상품 필수 필드는 `{id, ingredientId, supplier, name, packGrams, packPrice}`다. 신규 ID는 빈 문자열로 보내며 기존 상품의 재료는 바꿀 수 없다. 구매처와 상품명은 앞뒤 공백 제거 후 1~100자다. 기본 상품은 구매처 미지정도 허용한다. 포장 중량은 1~100,000,000g이며 소수 셋째 자리까지 허용한다. 가격·배송비·무료배송 기준은 0~10억 원의 정수다.
+- 선택 필드는 `url`(최대 2,048자, 기본 빈 문자열), `leadDays`(배송 일수, 0 이상, 기본 0), `priority`(1 이상, 기본 1), `shippingFee`와 `freeShippingThreshold`(기본 0), `soldOut`(기본 false), `active`(기본 true)다. 수정 시 생략하면 기본값을 적용한다. 삭제 대신 비활성화한다. `isDefault`는 서버가 계산한다.
+- 이전 DB는 읽을 때 재료마다 ID가 `default-재료ID`인 기본 상품을 하나 만든다. 상품명은 재료명, 포장과 구매처는 기존 값이며 배송비는 없다. 버전을 올리지 않고 다음 변경에 함께 저장한다. 신규 재료도 기본 상품이 생긴다. 기본 상품과 `/api/ingredients`의 `packGrams`, `packPrice`, `supplier`는 양방향으로 동기화한다. 대체 상품 가격은 재료 원가에 반영하지 않는다. 최초 생성 이후 포장 가격 또는 중량이 바뀔 때만 이력이 생긴다.
+
+### 장보기와 승인
+
+`GET /api/state?from=...&to=...`의 `plan.needs`에서 `shortage`는 v3 기준 부족 g, `packs`는 선택한 상품의 포장 수, `amount`는 해당 상품 소계다. `plan.amount`는 **배송비 포함** 구매처별 결제액의 합이다. 화면에서는 추천 구매처와 중량을 `plan.purchaseLines`에서 읽는다. 재료의 기본 상품과 다를 수 있다.
+
+| plan 필드 | 내용 |
+|---|---|
+| `purchaseLines` | `{ingredientId, productId, supplier, name, packGrams, packPrice, packs, subtotal, leadDays, priority, shippingFee, freeShippingThreshold, reason}[]`. 상품별 배송 조건과 선택 사유를 담는다. `supplier`로 묶어 주문 목록을 표시한다. |
+| `supplierTotals` | `{supplier, subtotal, shippingFee, freeShippingThreshold, remaining, amount, reason}[]`. 상품 소계, 실제 배송비, 무료배송 기준과 부족액, 결제액, 안내 문장이다. |
+| `unavailable` | `{ingredientId, reason}[]`. 활성 상품 없음, 전부 품절, 포장 수 범위 초과 등으로 살 수 없는 재료다. 부족 g은 유지하고 포장 수와 소계는 0이다. 이때 총액은 구매 가능한 부분만 포함한다. |
+
+1. 부족 재료마다 활성·미품절 상품 중 필요한 포장 수가 정수 범위 안인 후보를 찾는다. 한 재료는 한 상품으로만 사며 `ceil(부족 g / 포장 g)`팩을 산다. 우선순위 숫자, 배송 일수가 작은 순, 기본 상품 우선, ID 순으로 시작한다.
+2. 같은 구매처명끼리 상품 소계를 합산한다. 배송비와 무료배송 기준은 각각 묶음에서 가장 큰 값을 적용한다. 유료 배송 상품 중 기준 0이 하나라도 있으면 그 묶음은 무료배송이 없다. 양수 기준 이상이면 무료, 미달이면 배송비를 한 번 더한다. 무료배송 조건이 없거나 이미 무료이면 부족액은 0이다.
+3. 재료 등록 순으로 각 후보를 대입해 전체 결제액이 내려갈 때만 교체한다. 이어 구매처명 순으로 같은 곳에서 살 수 있는 두 재료 이상을 한꺼번에 옮겨 본다. 이때 각 재료는 해당 구매처에서 상품 소계가 가장 낮은 후보를 쓰고 동률이면 위 순서를 따른다. 총액이 내려간 묶음만 채택하고 개별 교체를 한 번 더 검사한다. 같은 총액이면 현재 선택을 유지하며 모든 조합의 최저가는 보장하지 않는다.
+4. 기존 `POST /api/purchases`는 서버가 같은 계획을 계산해 `lines`, `supplierTotals`, `amount`를 고정한다. 구매 불가 품목이 있거나 대기 중인 재료와 겹치면 400이다. 승인 시 선택 상품·수량·가격·배송 조건과 총액을 재계산하고 배송비 포함 한도를 검사한다. 이전 대기 건은 기본 상품이 그대로 선택되고 기존 필드와 총액이 같아야 한다. 승인 시 입고 예정만 늘린다.
+5. 직원도 요청할 수 있다. 직원의 계획과 구매 기록에서 소계·가격·배송비·무료배송 기준·총액은 0이며 금액이 담긴 `supplierTotals`는 빈 배열이다. 승인과 취소는 대표·관리자만 한다.
+
+### 구조화된 영수증과 주문 내역
+
+`IReceiptReader`의 가상 구현은 JSON으로 한 구매처의 품목 1~200줄을 받는다. 아래는 `POST /api/receipts/preview` 예시다. 읽기 전용으로 공통 변경 속성은 필요 없다.
+
+```json
+{
+  "receipt": {
+    "supplier": "Mungs 축산",
+    "date": "2026-12-18",
+    "items": [{"name": "소고기 안심", "quantity": 2, "amount": 45000}]
+  }
+}
+```
+
+- 구매일은 한국 날짜, 품목명은 최대 200자, 수량은 양의 정수 팩, 금액은 해당 줄의 전체 금액(0 이상 정수 원, 팩당 최대 10억 원)이다. 각 줄의 `expiresAt`은 선택 날짜 또는 null이다. 팩당 가격은 금액을 수량으로 나눠 원 단위로 반올림한다. 0.5원은 올린다.
+- 응답은 `{revision, previewId, receiptId, supplier, date, lines, alreadyConfirmed}`다. 각 줄은 `{item, match, productId, ingredientId, productName, grams, packPrice, lotId}`다. 같은 구매처의 활성 상품에서 품절 여부와 무관하게 품목명과 상품명을 대소문자 구분 없이 비교한다. 정확 일치(`exact`)가 없을 때만 양방향 포함(`contains`)을 검사한다. 후보가 없거나 여러 개면 `unmatched` 또는 `ambiguous`이고 연결 ID는 null이다.
+- `POST /api/receipts/confirm`은 미리보기의 `revision`, `previewId`, 새 `requestId`, 같은 `receipt`를 보낸다. 줄별 소비기한은 이때 선택해도 된다. 입력과 매칭을 다시 확인한다. 미매칭이나 모호한 줄은 수정 후 다시 미리 본다. 어느 한 줄이라도 처리할 수 없으면 전체가 실패한다.
+- 성공 시 품목 순으로 LOT 한 개씩을 확인일에 입고하고 예정량을 0까지 줄인다. 가격 이력과 재고 이동, 영수증 `{id, supplier, date, lines, confirmedAt, actor}`를 한 스냅샷에 저장한다. 같은 상품이 여러 줄이면 마지막 가격이 현재 가격이다. 확인된 줄에는 생성된 `lotId`가 있다.
+- 동일 요청 재전송은 기존 성공 버전을 반환한다. 오래된 버전은 409다. 새 요청 번호로 이미 확인한 영수증을 다시 등록하면 400이다. 구매처·구매일·품목명·수량·금액으로 식별하고 행 순서와 소비기한은 무시한다. 같은 날 내용까지 완전히 같은 별개 영수증은 구분할 수 없다.
+- `dotnet test -c Release --nologo`로 전체를 검증한다. `PurchasePlanningTests`, `CatalogTests.cs`, `ReceiptTests.cs`에서 가상 DB 호환, 무료배송 경계와 묶음, 대체 추천, 승인 재검증, 이력·권한, 매칭·입고 실패와 재시작 후 중복 확인을 재현한다.
