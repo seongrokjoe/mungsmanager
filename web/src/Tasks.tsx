@@ -613,7 +613,23 @@ export default function Tasks(props: TasksProps) {
             {formError && (
               <div className="tsk-form-error" role="alert">
                 <AlertTriangle size={17} />
-                <span>{formError}</span>
+                <div className="stack" style={{ gap: 'var(--t-sm)', flex: '1 1 auto' }}>
+                  <span>{formError}</span>
+                  {conflictMessage && (
+                    <button
+                      type="button"
+                      className="btn small"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setRange(from, to)
+                        setFormError('')
+                      }}
+                    >
+                      <RefreshCw size={14} />
+                      최신 목록 다시 불러오기
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 

@@ -209,6 +209,11 @@
   flex-shrink: 0;
 }
 
+.inv-expiring-right .btn,
+.inv-lot-right .btn {
+  min-height: 44px;
+}
+
 .inv-expiring-grams {
   font-size: 16px;
   font-weight: 750;
@@ -264,8 +269,10 @@
 .inv-ing-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--i-xs);
-  min-height: 38px;
+  min-height: 44px;
+  min-width: 44px;
   padding: var(--i-xs) var(--i-md);
   border-radius: 999px;
   border: 1px solid var(--line-strong);
@@ -539,7 +546,7 @@
 }
 
 .inv-tab-btn {
-  min-height: 42px;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 650;
@@ -648,7 +655,7 @@
 }
 
 .inv-scope-btn {
-  min-height: 34px;
+  min-height: 44px;
   padding: var(--i-xs) var(--i-md);
   border-radius: var(--radius-sm);
   font-size: 13px;
