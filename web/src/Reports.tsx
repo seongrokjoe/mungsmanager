@@ -184,19 +184,11 @@ export default function Reports(p: Props) {
                         {won(bar.value)}
                       </strong>
                     </div>
-                    <svg className="rp-bar-svg" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
-                      <rect className="rp-bar-track" x="0" y="0" width="100" height="6" rx="3" />
+                    <div className="rp-bar-track" aria-hidden="true">
                       {widthPct > 0 && (
-                        <rect
-                          className={'rp-bar-fill ' + bar.tone}
-                          x="0"
-                          y="0"
-                          width={widthPct}
-                          height="6"
-                          rx="3"
-                        />
+                        <div className={'rp-bar-fill ' + bar.tone} style={{ width: `${widthPct}%` }} />
                       )}
-                    </svg>
+                    </div>
                   </div>
                 )
               })}
@@ -274,12 +266,12 @@ export default function Reports(p: Props) {
           </section>
 
           {/* 집계 기준 및 한계 안내 */}
-          <aside className="rp-caveats" aria-label="리포트 집계 한계 안내">
+          <div className="rp-caveats" role="note" aria-label="리포트 집계 한계 안내">
             <Info size={16} />
             <div className="small muted">
               수업 매출 단가가 미정이어서 수업 매출은 0원으로 집계돼요. 인건비·포장비·배송비·수수료는 반영되지 않았으며, 출고 단가·생산 원가 기록이 없는 기존 배송완료 예시 주문(M-001)은 금액 집계에서 제외됩니다.
             </div>
-          </aside>
+          </div>
         </>
       )}
     </div>
