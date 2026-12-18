@@ -121,6 +121,10 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
 api.MapGet("/dogs/{id}/history", async (Store store, string id) =>
     Domain.DogHistory((await store.Read()).Workshop, id));
+api.MapGet("/recipes/{id}/nutrition", async (Store store, string id, int version, decimal? scale, decimal? feed) =>
+    Domain.RecipeNutrition((await store.Read()).Workshop, id, version, scale ?? 1, feed));
+api.MapGet("/bookings/{id}/nutrition", async (Store store, string id, decimal? feed) =>
+    Domain.BookingNutrition((await store.Read()).Workshop, id, feed));
 api.MapGet("/catalog/history", async (Store store, string ingredientId) =>
 {
     var (_, w) = await store.Read();
@@ -173,6 +177,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
                 {
                     "tasks" => Domain.ChangeTask(workshop, path, body, actor, ctx.User.FindFirstValue(ClaimTypes.Role)!, clock.GetUtcNow()),
                     "commerce" => Domain.CommerceAction(workshop, path, body, clock.GetUtcNow()),
+                    "ingredients" => Domain.ApplyIngredient(workshop, body, actor, clock.GetUtcNow()),
                     "consultations" => Consultations.Change(workshop, path, body, actor, summarizer),
                     "purchases" => Purchasing.Change(workshop, path, body, actor, purchaseLimit),
                     "receipts" => Domain.ConfirmReceipt(workshop, revision, body, reader, actor, clock.GetUtcNow()),

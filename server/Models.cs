@@ -3,6 +3,7 @@ namespace Mungs;
 public record Ingredient(string Id, string Name, decimal Stock, decimal Safety, decimal Incoming, decimal PackGrams, decimal PackPrice, string Supplier, string Storage, decimal Loss = 0)
 {
     public decimal Unassigned { get; init; } = Stock;
+    public IngredientNutrition? Nutrition { get; init; }
 }
 public record StockLot(string Id, string IngredientId, decimal Remaining, string ReceivedAt, string? ExpiresAt, string LotNote);
 public record StockMovement(string At, string IngredientId, string? LotId, decimal Delta, string Kind,
