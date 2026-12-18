@@ -1,0 +1,874 @@
+/* 수업 진행(상담) 화면 — styles.css CSS 변수만 사용, 하드코딩 색상 금지 */
+.consult {
+  --c-xs: var(--space-1, 4px);
+  --c-sm: var(--space-2, 8px);
+  --c-md: var(--space-4, 16px);
+  --c-lg: var(--space-6, 24px);
+  --c-r: var(--radius-md, 14px);
+  --c-r-sm: var(--radius-sm, 10px);
+  --c-soft: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  --c-warn-bg: var(--peach);
+  --c-warn-border: color-mix(in srgb, var(--clay) 32%, var(--line));
+  --c-accent-soft: color-mix(in srgb, var(--pine) 9%, var(--paper));
+  --c-accent-border: color-mix(in srgb, var(--pine) 30%, var(--line));
+  --c-on-accent: var(--on-accent, var(--paper));
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-md);
+  min-width: 0;
+}
+
+.consult .num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* 상단 예약 선택 바 */
+.consult-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+  padding: var(--c-md);
+}
+
+.consult-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+}
+
+.consult-bar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-sm);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.consult-select-row {
+  display: flex;
+  align-items: center;
+  gap: var(--c-sm);
+}
+
+.consult-select {
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: var(--c-r-sm);
+  background-color: var(--paper);
+  color: var(--ink);
+  padding: var(--c-sm) var(--c-md);
+}
+
+/* 900px 이상 2열 레이아웃 */
+.consult-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--c-md);
+  align-items: start;
+}
+
+.consult-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-md);
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .consult-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+    gap: var(--c-lg);
+  }
+  .consult-col {
+    gap: var(--c-lg);
+  }
+}
+
+/* 카드 공통 미세 조정 (미니멀 · 헤어라인) */
+.consult-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-md);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  padding: var(--c-md);
+}
+
+@media (min-width: 900px) {
+  .consult-card {
+    padding: var(--c-lg);
+  }
+}
+
+.consult-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+  padding-bottom: var(--c-sm);
+  border-bottom: 1px solid var(--line);
+}
+
+.consult-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-sm);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.consult-section-title svg {
+  color: var(--pine);
+}
+
+/* 강아지 · 고객 프로필 */
+.consult-dog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+}
+
+.consult-dog-name {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+.consult-dog-owner {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: var(--c-sm);
+}
+
+.consult-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--c-sm);
+}
+
+.consult-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-xs);
+  padding: var(--c-sm) var(--c-md);
+  border: 1px solid var(--line);
+  border-radius: var(--c-r-sm);
+  background: var(--paper);
+  min-width: 0;
+}
+
+.consult-meta-item span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.consult-meta-item strong {
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+/* 주의 재료 칩 */
+.consult-avoid-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+  padding: var(--c-md);
+  border-radius: var(--c-r-sm);
+  border: 1px solid var(--c-warn-border);
+  background: var(--c-warn-bg);
+}
+
+.consult-avoid-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-xs);
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--clay);
+}
+
+.consult-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--c-sm);
+}
+
+.consult-avoid-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-xs);
+  padding: var(--c-xs) var(--c-md);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 750;
+  background: var(--clay);
+  color: var(--c-on-accent);
+  line-height: 1.4;
+}
+
+.consult-avoid-chip.muted {
+  background: var(--paper);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+
+/* 메모 / 특이사항 */
+.consult-note-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+}
+
+.consult-info-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-xs);
+  padding: var(--c-sm) var(--c-md);
+  border-left: 2px solid var(--pine);
+  background: var(--paper);
+  border-radius: 0 var(--c-r-sm) var(--c-r-sm) 0;
+}
+
+.consult-info-line span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.consult-info-line p {
+  font-size: 15px;
+  color: var(--ink);
+  white-space: pre-line;
+}
+
+/* 이전 수업 / 체중 이력 */
+.consult-history-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--c-md);
+}
+
+.consult-history-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+}
+
+.consult-history-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.consult-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--c-r-sm);
+  overflow: hidden;
+}
+
+.consult-history-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  padding: var(--c-sm) var(--c-md);
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.consult-history-list li:first-child {
+  border-top: 0;
+}
+
+.consult-history-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.consult-history-detail {
+  color: var(--ink);
+  text-align: right;
+  font-weight: 500;
+}
+
+.consult-empty-hint {
+  font-size: 14px;
+  color: var(--muted);
+  padding: var(--c-sm) var(--c-md);
+  border: 1px dashed var(--line);
+  border-radius: var(--c-r-sm);
+}
+
+/* 체중 스테퍼 */
+.consult-weight-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--c-sm);
+}
+
+.consult-step-btn {
+  min-width: 56px;
+  min-height: 54px;
+  padding: 0 var(--c-md);
+  border-radius: var(--c-r-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--c-xs);
+  flex-shrink: 0;
+}
+
+.consult-step-btn:not(:disabled):hover {
+  border-color: var(--pine);
+  color: var(--pine);
+}
+
+.consult-weight-input-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.consult-weight-input {
+  min-height: 54px !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  text-align: center;
+  padding: var(--c-sm) var(--c-lg) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--c-r-sm) !important;
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+}
+
+.consult-weight-unit {
+  position: absolute;
+  right: var(--c-md);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.consult-delta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+  padding: var(--c-sm) var(--c-md);
+  border-radius: var(--c-r-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.consult-delta-val {
+  font-weight: 750;
+  color: var(--pine);
+}
+
+.consult-delta-val.neg {
+  color: var(--clay);
+}
+
+.consult-delta-val.zero {
+  color: var(--muted);
+}
+
+/* 제안 배수 박스 */
+.consult-suggest-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+  padding: var(--c-md);
+  border-radius: var(--c-r-sm);
+  border: 1px solid var(--c-accent-border);
+  background: var(--c-accent-soft);
+}
+
+.consult-suggest-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-xs);
+}
+
+.consult-suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  font-size: 14px;
+  padding: var(--c-xs) 0;
+}
+
+.consult-suggest-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-xs);
+  font-weight: 750;
+  color: var(--pine);
+  white-space: nowrap;
+}
+
+.consult-disclaimer {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* 메뉴별 배수 카드 */
+.consult-menu-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-md);
+  padding-top: var(--c-md);
+  border-top: 1px solid var(--line);
+}
+
+.consult-menu-block:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.consult-menu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+}
+
+.consult-menu-title {
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+}
+
+.consult-ver-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: var(--c-xs) var(--c-sm);
+  background: var(--paper);
+}
+
+.consult-scale-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+}
+
+.consult-quick-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--c-sm);
+}
+
+.consult-chip-btn {
+  min-height: 46px;
+  border-radius: var(--c-r-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.consult-chip-btn.selected {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: var(--c-on-accent);
+}
+
+.consult-scale-direct {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+}
+
+.consult-scale-input-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.consult-scale-input-group input[type='number'] {
+  width: 96px;
+  min-height: 44px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 750;
+  border: 1px solid var(--line);
+  border-radius: var(--c-r-sm);
+  background: var(--paper);
+  color: var(--ink);
+  padding: var(--c-xs) var(--c-sm);
+}
+
+/* 재료량 표 */
+.consult-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--c-r-sm);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.consult-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(0, 0.95fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: var(--c-xs);
+  padding: var(--c-sm) var(--c-md);
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.consult-table-row:first-child {
+  border-top: 0;
+}
+
+.consult-table-head {
+  background: var(--paper);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.consult-table-row > :not(:first-child) {
+  text-align: right;
+}
+
+.consult-table-row.is-avoid {
+  background: var(--c-warn-bg);
+}
+
+.consult-table-row.is-over {
+  background: color-mix(in srgb, var(--clay) 10%, var(--paper));
+}
+
+.consult-ing-name {
+  display: flex;
+  align-items: center;
+  gap: var(--c-xs);
+  flex-wrap: wrap;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.consult-badge-warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--c-sm);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  background: var(--clay);
+  color: var(--c-on-accent);
+  white-space: nowrap;
+}
+
+.consult-gram-main {
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.consult-delta-pos {
+  font-weight: 700;
+  color: var(--pine);
+}
+
+.consult-delta-neg {
+  font-weight: 700;
+  color: var(--clay);
+}
+
+.consult-delta-zero {
+  color: var(--muted);
+}
+
+.consult-stock-over {
+  color: var(--clay);
+  font-weight: 750;
+}
+
+/* 합계 하단 재료비 & 저장 바 */
+.consult-cost-strip {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+  padding: var(--c-md);
+  border-radius: var(--c-r-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.consult-cost-strip strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.consult-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+  padding: var(--c-md);
+  border-radius: var(--c-r);
+  border: 1px solid var(--c-accent-border);
+  background: var(--c-accent-soft);
+}
+
+.consult-save-bar p {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pine);
+}
+
+/* 상담 노트 & AI 정리 */
+.consult-textarea {
+  min-height: 176px !important;
+  font-size: 16px !important;
+  line-height: 1.65 !important;
+  padding: var(--c-md) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--c-r-sm) !important;
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+}
+
+.consult-note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.consult-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--c-sm);
+}
+
+.consult-actions .btn {
+  min-height: 50px;
+  font-size: 16px;
+}
+
+/* 요약 카드 */
+.consult-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+  padding: var(--c-md);
+  border-radius: var(--c-r-sm);
+  border: 1px solid var(--c-accent-border);
+  background: var(--c-accent-soft);
+}
+
+.consult-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  flex-wrap: wrap;
+}
+
+.consult-summary-body {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink);
+  white-space: pre-line;
+}
+
+/* 알림 / 경고 / 빈 상태 */
+.consult-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--c-sm);
+  padding: var(--c-md);
+  border-radius: var(--c-r-sm);
+  border: 1px solid var(--c-warn-border);
+  background: var(--c-warn-bg);
+  color: var(--clay);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.consult-alert svg {
+  margin-top: 2px;
+}
+
+.consult-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--c-md);
+  padding: var(--c-lg);
+}
+
+.consult-empty-card h2 {
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.consult-empty-card p {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 420px;
+}
+
+.consult-quick-list {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--c-sm);
+  text-align: left;
+}
+
+.consult-quick-booking {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--c-sm);
+  padding: var(--c-md);
+  border: 1px solid var(--line);
+  border-radius: var(--c-r-sm);
+  background: var(--paper);
+  text-align: left;
+  width: 100%;
+  min-height: 54px;
+}
+
+.consult-quick-booking:hover {
+  border-color: var(--pine);
+}
+
+.consult-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--c-xs);
+  padding: var(--c-xs) var(--c-sm);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--mint);
+  color: var(--pine);
+  white-space: nowrap;
+}
+
+.consult-status-pill.dirty {
+  background: var(--peach);
+  color: var(--clay);
+}
+
+.consult-status-pill.cancelled {
+  background: var(--peach);
+  color: var(--clay);
+}
+
+/* 390px / 360px 모바일 미세 조정 */
+@media (max-width: 480px) {
+  .consult-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .consult-meta-grid .consult-meta-item:last-child {
+    grid-column: 1 / -1;
+  }
+  .consult-table-row {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.78fr) minmax(0, 0.92fr) minmax(0, 0.95fr);
+    padding: var(--c-sm);
+    font-size: 13px;
+  }
+  .consult-table-head {
+    font-size: 11px;
+  }
+  .consult-quick-chips {
+    gap: var(--c-xs);
+  }
+  .consult-chip-btn {
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .consult-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 375px) {
+  .consult-dog-name {
+    font-size: 22px;
+  }
+  .consult-weight-input {
+    font-size: 21px !important;
+  }
+  .consult-step-btn {
+    min-width: 48px;
+    padding: 0 var(--c-sm);
+    font-size: 16px;
+  }
+  .consult-table-row {
+    font-size: 12px;
+    padding: var(--c-sm) var(--c-xs);
+  }
+}

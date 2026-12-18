@@ -5,18 +5,19 @@ import {
   ArrowRight, BookOpen, CalendarDays, ShoppingBag, ChefHat, ChevronRight,
   CircleUserRound, ClipboardList, CookingPot, Dog, Ellipsis, History, House,
   LoaderCircle, LogOut, Package, Plus, RefreshCw, ShieldCheck, ShoppingBasket,
-  Sparkles, UsersRound, Smartphone, type LucideIcon
+  Sparkles, UsersRound, Smartphone, NotebookPen, type LucideIcon
 } from 'lucide-react'
 import type { Page, Props, Session, State } from './types'
 import { Modal } from './ui'
 import Management from './Management'
 import { Dashboard, Schedule, BookingEditor } from './Bookings'
 import { Planning } from './Planning'
+import Consult from './Consult'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
 
 const navigation: Record<Page,[string,LucideIcon]> = {
-  home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList],
+  home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList], consult:['수업 진행',NotebookPen],
   prep:['수업 준비',CookingPot], shopping:['장보기',ShoppingBasket], stock:['재고 관리',Package],
   recipes:['레시피 관리',BookOpen], dogs:['고객 · 강아지',Dog], production:['생산 관리',ChefHat],
   orders:['주문 관리',ShoppingBag], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], more:['더보기',Ellipsis]
@@ -230,6 +231,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
       {stale&&<p role="alert" className="warning">새 데이터를 불러오지 못했어요. 작업 전 새로고침해 주세요.</p>}
       {home && busy && (from!==state.today || to!==state.today)?<p>오늘의 일정을 불러오는 중…</p>:home ? <Dashboard {...props} addBooking={add}/>
         :page==='calendar'||page==='bookings'?<Schedule {...props} addBooking={add}/>
+        :page==='consult'?<Consult {...props}/>
         :page==='prep'||page==='shopping'?<Planning {...props}/>
         :page==='more'? <div className="card stack">
           <div className="between"><h2>{session.name}님</h2><button className="btn small" onClick={logout}><LogOut size={16}/>로그아웃</button></div>
