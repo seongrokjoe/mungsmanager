@@ -1,0 +1,133 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using Mungs;
+
+if (BackupSetup.TryCommand(args)) return;
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 128 * 1024);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
+StoreSetup.AddStore(builder);
+AuthSetup.AddAuth(builder);
+AutomationSetup.AddAutomation(builder);
+BackupSetup.AddBackup(builder);
+var app = builder.Build();
+StoreSetup.InitStore(app, Seed.Create(Seed.Today));
+
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'";
+    headers.CacheControl = "no-store";
+    if (HttpMethods.IsPost(request.Method))
+    {
+        var origin = request.Headers.Origin.ToString();
+        if (origin.Length > 0 && !origin.Equals($"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase))
+        {
+            await Results.Json(new { message = "다른 사이트에서 보낸 요청입니다." }, statusCode:403).ExecuteAsync(context);
+            return;
+        }
+        if (!request.HasJsonContentType())
+        {
+            await Results.BadRequest(new { message = "JSON 형식으로 다시 보내 주세요." }).ExecuteAsync(context);
+            return;
+        }
+    }
+    try { await next(); }
+    catch (Exception ex) when (!context.Response.HasStarted)
+    {
+        var (code,message) = ex switch
+        {
+            ArgumentException => (400,ex.Message),
+            JsonException or BadHttpRequestException or FormatException or OverflowException => (400,"입력값의 형식과 범위를 확인해 주세요."),
+            _ => (500,"저장 상태를 확인할 수 없습니다. 새로고침 후 확인해 주세요.")
+        };
+        if (code == 500) app.Logger.LogError(ex, "Request failed {Path}", request.Path);
+        await Results.Json(new { message }, statusCode:code).ExecuteAsync(context);
+    }
+});
+Phone.Setup(app);
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+AuthSetup.MapAuth(app);
+Assistant.Map(app);
+AutomationSetup.MapAutomation(app);
+MockSetup.MapMock(app);
+
+var api = app.MapGroup("/api").RequireAuthorization();
+decimal purchaseLimit = Math.Max(0,app.Configuration.GetValue("Purchases:Limit",200_000m));
+api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, string? to) =>
+{
+    var today = Seed.Today.ToString("yyyy-MM-dd");
+    from ??= today;
+    to ??= from;
+    if (!ValidDate(from) || !ValidDate(to) || string.CompareOrdinal(from,to) > 0)
+        return Results.BadRequest(new { message = "조회 기간을 확인해 주세요." });
+    var (revision, workshop) = await store.Read();
+    var plan = Domain.Calculate(workshop, from, to);
+    if (user.IsInRole("staff"))
+    {
+        static Sheet? Hide(Sheet? sheet) => sheet is null ? null : sheet with { Cost = 0 };
+        workshop = workshop with
+        {
+            Ingredients = workshop.Ingredients.Select(i => i with { PackPrice = 0 }).ToList(),
+            Purchases = workshop.Purchases.Select(Purchasing.HidePrice).ToList(),
+            Bookings = workshop.Bookings.Select(b => b with { Completion = Hide(b.Completion) }).ToList(),
+            Batches = workshop.Batches.Select(b => b with { Completion = Hide(b.Completion) }).ToList()
+        };
+        plan = plan with
+        {
+            Cost = 0, Amount = 0, Sheets = plan.Sheets.Select(s => Hide(s)!).ToList(),
+            Needs = plan.Needs.Select(n => n with { Amount = 0 }).ToList()
+        };
+    }
+    var recipeCosts = Domain.RecipeCosts(workshop);
+    var earlier = Domain.Forecast(workshop,from,to);
+    var reserved = Domain.Reserved(workshop);
+    var used = reserved.ToDictionary(r => r.IngredientId, r => r.Grams);
+    var lowStock = workshop.Ingredients.Where(i => i.Stock + i.Incoming < i.Safety + used.GetValueOrDefault(i.Id))
+        .Select(i => i.Id).ToArray();
+    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, earlier, reserved, lowStock, role=user.FindFirstValue(ClaimTypes.Role),
+        purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
+});
+api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
+
+foreach (var action in new[] { "bookings","batches","dogs","recipes","ingredients","stock",
+    "purchases","purchases/{id}/approve","purchases/{id}/cancel",
+    "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
+{
+    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, JsonElement body) =>
+    {
+        if (ctx.Request.Headers.TryGetValue("X-Mungs-Role",out var expectedRole)
+            && ctx.User.FindFirstValue(ClaimTypes.Role) != expectedRole.ToString())
+            return Results.Conflict(new { message="다른 창에서 계정이 변경됐어요." });
+        if (body.ValueKind != JsonValueKind.Object ||
+            !body.TryGetProperty("revision",out var rev) || rev.ValueKind != JsonValueKind.Number ||
+            !rev.TryGetInt32(out var revision) || revision < 1 ||
+            !body.TryGetProperty("requestId",out var key) || key.ValueKind != JsonValueKind.String)
+            return Results.BadRequest(new { message = "버전과 요청 번호가 필요합니다." });
+        var path = action.Replace("{id}", ctx.Request.RouteValues["id"]?.ToString());
+        try
+        {
+            var actor = ctx.User.Identity!.Name!;
+            var result = await store.Change(revision, key.GetString()!, actor, path, body,
+                workshop => action.StartsWith("purchases", StringComparison.Ordinal)
+                    ? Purchasing.Change(workshop,path,body,actor,purchaseLimit)
+                    : Domain.Apply(workshop,path,body));
+            return Results.Ok(new { revision = result });
+        }
+        catch (InvalidOperationException ex) { return Results.Conflict(new { message = ex.Message }); }
+    });
+    if (action is "recipes" or "ingredients" or "purchases/{id}/approve" or "purchases/{id}/cancel")
+        endpoint.RequireAuthorization(p => p.RequireRole("owner","admin"));
+}
+
+app.Run();
+static bool ValidDate(string s) => DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+public partial class Program { }
