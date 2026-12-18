@@ -87,6 +87,11 @@ public sealed class Store(WorkshopDb db)
             .Select(row => new { row.Revision, row.Snapshot }).FirstAsync(cancellationToken);
         var workshop = JsonSerializer.Deserialize<Workshop>(latest.Snapshot, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("저장된 공방 데이터를 읽을 수 없습니다.");
+        if (workshop.MockOrderMonth == null)
+        {
+            var created = await db.WorkshopRevisions.OrderBy(row => row.Revision).Select(row => row.At).FirstAsync(cancellationToken);
+            workshop = Domain.InitializeProduction(workshop, DateOnly.FromDateTime(created.AddHours(9)));
+        }
         return (latest.Revision, workshop);
     }
 

@@ -7,7 +7,7 @@ public static class Seed
     public static Workshop Create(DateOnly today)
     {
         string Day(int offset) => today.AddDays(offset).ToString("yyyy-MM-dd");
-        return new Workshop(
+        var workshop = new Workshop(
         [
             new("chicken", "닭가슴살", 850, 100, 0, 1000, 11900, "Mungs 축산", "냉동"),
             new("pumpkin", "단호박", 260, 50, 0, 500, 3500, "아침 농장", "냉장"),
@@ -46,5 +46,6 @@ public static class Seed
             new("batch-1",Day(0),"단호박 한입볼 소포장",6,"planned",[new("muffin",1,0.25m)]),
             new("batch-2",Day(2),"오리 화식 1팩",10,"planned",[new("duck-bowl",1,0.25m)])
         ]);
+        return Domain.InitializeProduction(workshop, today);
     }
 }

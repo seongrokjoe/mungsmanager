@@ -2,11 +2,17 @@ using System.Globalization;
 
 namespace Mungs;
 
-// 가상 변경 내역을 읽기 전용으로 재생한다. 실제 주문, 발송, 캘린더 쓰기는 수행하지 않는다.
+// 가상 변경 내역과 공방의 모의 출고 기록만 사용한다. 외부 주문·발송은 수행하지 않는다.
 public static class MockSetup
 {
     private const string Ball = "단호박 한입볼 소포장";
     private const string Bowl = "오리 화식 1팩";
+
+    internal static List<SalesProduct> Catalog() =>
+    [
+        new("ball-pack", Ball, 3500, [new("muffin", 1, 0.25m)]),
+        new("duck-pack", Bowl, 9900, [new("duck-bowl", 1, 0.25m)])
+    ];
 
     private static readonly OrderChange[] Sample =
     [
@@ -24,10 +30,18 @@ public static class MockSetup
     public static void MapMock(WebApplication app)
     {
         var mock = app.MapGroup("/api/mock").RequireAuthorization();
-        mock.MapGet("/store", async (Store store) =>
+        mock.MapGet("/store", async (Store store, TimeProvider clock) =>
         {
             var (_, workshop) = await store.Read();
-            return Preview(workshop, Seed.Today, Sample);
+            var month = Domain.KoreanDay(clock).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var shipped = workshop.Shipments.Select(s => s.OrderId).ToHashSet();
+            var orders = SampleOrders().Select(o => shipped.Contains(o.Id) ? o with { Status = "배송완료" } : o);
+            var products = Domain.Monthly(workshop, month).Products.Select(p => new
+            {
+                p.Name, p.Ordered, p.Cancelled, p.Shipped, p.Open, p.Planned, p.Completed,
+                available = Math.Max(0, p.Available), missing = Math.Max(0, -p.Available - p.Planned)
+            });
+            return new { orders, products };
         });
         mock.MapGet("/calendar", async (Store store) =>
         {
@@ -43,7 +57,9 @@ public static class MockSetup
     public record Summary(List<Order> Orders, List<Product> Products);
     public record Event(string Id, string Date, string Time, string Title, string Status, string Kind);
 
-    public static Summary Preview(Workshop w, DateOnly month, IEnumerable<OrderChange> changes)
+    internal static List<Order> SampleOrders() => Latest(Sample);
+
+    private static List<Order> Latest(IEnumerable<OrderChange> changes)
     {
         var latest = new Dictionary<string, OrderChange>(StringComparer.Ordinal);
         foreach (var change in changes)
@@ -61,8 +77,13 @@ public static class MockSetup
             latest[change.Id] = change;
         }
 
-        var orders = latest.Values.OrderBy(o => o.Id, StringComparer.Ordinal)
+        return latest.Values.OrderBy(o => o.Id, StringComparer.Ordinal)
             .Select(o => new Order(o.Id, o.Product, o.Quantity, o.Status)).ToList();
+    }
+
+    public static Summary Preview(Workshop w, DateOnly month, IEnumerable<OrderChange> changes)
+    {
+        var orders = Latest(changes);
         var prefix = month.ToString("yyyy-MM-", CultureInfo.InvariantCulture);
         var batches = w.Batches.Where(b => b.Status != "cancelled" &&
             b.Date.StartsWith(prefix, StringComparison.Ordinal)).ToLookup(b => b.Name);

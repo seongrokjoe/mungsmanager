@@ -15,7 +15,7 @@ builder.Services.AddSingleton<ISummarizer, RuleSummarizer>();
 AutomationSetup.AddAutomation(builder);
 BackupSetup.AddBackup(builder);
 var app = builder.Build();
-StoreSetup.InitStore(app, Seed.Create(Seed.Today));
+StoreSetup.InitStore(app, Seed.Create(Domain.KoreanDay(app.Services.GetRequiredService<TimeProvider>())));
 
 app.Use(async (context, next) =>
 {
@@ -66,7 +66,7 @@ var api = app.MapGroup("/api").RequireAuthorization();
 decimal purchaseLimit = Math.Max(0,app.Configuration.GetValue("Purchases:Limit",200_000m));
 api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider clock, string? from, string? to) =>
 {
-    var date = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(9)).Date);
+    var date = Domain.KoreanDay(clock);
     var role = user.FindFirstValue(ClaimTypes.Role)!;
     var today = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     from ??= today;
@@ -82,6 +82,8 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
         workshop = workshop with
         {
             Ingredients = workshop.Ingredients.Select(i => i with { PackPrice = 0 }).ToList(),
+            Products = workshop.Products.Select(p => p with { Price = 0 }).ToList(),
+            Shipments = workshop.Shipments.Select(s => s with { UnitPrice = 0 }).ToList(),
             Tasks = workshop.Tasks.Where(Domain.StaffTask).ToList(),
             Purchases = workshop.Purchases.Select(Purchasing.HidePrice).ToList(),
             Bookings = workshop.Bookings.Select(b => b with { Completion = Hide(b.Completion) }).ToList(),
@@ -108,6 +110,10 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
         purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
 });
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
+api.MapGet("/production/monthly", async (Store store, string month) =>
+    Domain.Monthly((await store.Read()).Workshop, month));
+api.MapGet("/reports/monthly", async (Store store, string month) =>
+    Domain.Report((await store.Read()).Workshop, month)).RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limit) =>
 {
     if (limit is < 1 or > 500) throw new ArgumentException("조회 건수는 1~500 사이로 입력해 주세요.");
@@ -117,6 +123,7 @@ api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limi
 
 foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
     "tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
+    "products","production/targets","mock/orders/{id}/ship",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
 {
@@ -140,7 +147,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
                     "tasks" => Domain.ChangeTask(workshop, path, body, actor, ctx.User.FindFirstValue(ClaimTypes.Role)!, clock.GetUtcNow()),
                     "consultations" => Consultations.Change(workshop, path, body, actor, summarizer),
                     "purchases" => Purchasing.Change(workshop, path, body, actor, purchaseLimit),
-                    _ => Domain.Apply(workshop, path, body, actor)
+                    _ => Domain.Apply(workshop, path, body, actor, Domain.KoreanDay(clock))
                 });
             return Results.Ok(new { revision = result });
         }
@@ -150,7 +157,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
             return Results.Json(new { message = ex.Message }, statusCode: 403);
         }
     });
-    if (action is "recipes" or "ingredients" or "purchases/{id}/approve" or "purchases/{id}/cancel")
+    if (action is "recipes" or "ingredients" or "products" or "production/targets" or "purchases/{id}/approve" or "purchases/{id}/cancel")
         endpoint.RequireAuthorization(p => p.RequireRole("owner","admin"));
 }
 
