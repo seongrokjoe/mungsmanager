@@ -7,6 +7,7 @@ import type { Booking, Menu, Props, Workshop } from './types'
 import { Modal, Period, add, dayNames, grams, monthStart, shortDate, weekStart, won } from './ui'
 import { AlertsPanel } from './AlertsPanel'
 import { InstallBanner } from './Install'
+import { classifyDogConflicts, classifySheetWarnings } from './dogProfileMath'
 import type { TasksState } from './tasksTypes'
 
 const sorted=(w:Workshop,from:string,to:string) => w.bookings.filter(b=>b.date>=from&&b.date<=to)
@@ -75,8 +76,15 @@ export function Dashboard(props:ScheduleProps) {
         {warn.map(s=>{
           const b=bookings.find(b=>b.id===s.id)!
           const dog=w.dogs.find(d=>d.id===b.dogId)!
-          return <button key={b.id} className="reminder row" onClick={()=>show(b)}>
-            <CircleAlert/><span><strong>{dog.name} 식이 주의</strong><small>{s.warnings.join(', ')} 포함 · {b.time} 수업</small></span><ChevronRight size={17}/>
+          const info=classifySheetWarnings(s.warnings)
+          const label=info.allergies.length?'알레르기 주의':info.avoids.length?'식이 주의':'질환 메모 확인'
+          const parts=[
+            ...(info.allergies.length?[`알레르기: ${info.allergies.join(', ')}`]:[]),
+            ...(info.avoids.length?[`주의: ${info.avoids.join(', ')}`]:[]),
+            ...(info.hasMedical?['질환 메모 확인 필요']:[]),
+          ]
+          return <button key={b.id} className={'reminder row'+(info.allergies.length?'':' caution-note')} onClick={()=>show(b)}>
+            <CircleAlert/><span><strong>{dog.name} {label}</strong><small>{parts.join(' · ')} · {b.time} 수업</small></span><ChevronRight size={17}/>
           </button>
         })}
         {shortage.length>0&&<button className="reminder stock-note row" onClick={()=>go('shopping')}>
@@ -146,13 +154,18 @@ export function Schedule(props:ScheduleProps) {
 
 function BookingRow({state:{workshop:w,plan},booking:b,open,showDate,compact}:Props&{booking:Booking;open:()=>void;showDate?:boolean;compact?:boolean}) {
   const dog=w.dogs.find(d=>d.id===b.dogId)!
-  const warning=plan.sheets.find(s=>s.id===b.id)?.warnings.length
+  const info=classifySheetWarnings(plan.sheets.find(s=>s.id===b.id)?.warnings)
+  const hasAny=info.allergies.length>0||info.avoids.length>0||info.hasMedical
   return <button className={'booking-row '+b.status} onClick={open}>
     <span className="slot">{showDate&&<small>{b.date.slice(5).replace('-','.')}</small>}{b.time}</span>
     <span>
       <strong>{dog.name} <span className="owner">{dog.owner}님</span>{b.status!=='planned'&&<span className="pill">{statusText[b.status]}</span>}</strong>
       <small>{menuText(w,b.menus)}</small>
-      {!!warning&&b.status==='planned'&&<span className="pill warn">식이 주의</span>}
+      {hasAny&&b.status==='planned'&&<span className="row wrap booking-tags">
+        {info.allergies.length>0&&<span className="pill warn">알레르기 주의</span>}
+        {info.avoids.length>0&&<span className="pill caution">식이 주의</span>}
+        {info.hasMedical&&<span className="pill demo">질환 메모 확인</span>}
+      </span>}
     </span>{!compact&&<ChevronRight/>}
   </button>
 }
@@ -163,6 +176,7 @@ function BookingDetails(props:Editing) {
   const b=props.booking!
   const dog=w.dogs.find(d=>d.id===b.dogId)!
   const sheet=plan.sheets.find(s=>s.id===b.id)
+  const warnInfo=classifySheetWarnings(sheet?.warnings)
   const [mode,set]=useState<'detail'|'cancel'|'complete'|'edit'>('detail')
   if(mode==='edit') return <BookingEditor {...props}/>
   async function finish() {
@@ -172,9 +186,11 @@ function BookingDetails(props:Editing) {
     <div className="stack">
       <div className="between"><h3>{dog.name} · {dog.owner}님</h3><span className="pill">{statusText[b.status]}</span></div>
       <p>{shortDate(b.date)} {b.time} · 담당 {b.staff}</p>
-      <p className="muted">{dog.breed} {dog.weight}kg{dog.note?' · '+dog.note:''}</p>
+      <p className="muted">{dog.breed} {dog.weight}kg{dog.targetWeight?` (목표 ${dog.targetWeight}kg)`:''}{dog.note?' · '+dog.note:''}</p>
       {b.note&&<p className="notice">{b.note}</p>}
-      {!!sheet?.warnings.length&&<p className="warning">식이 주의 재료가 포함되어 있어요. 보호자와 {sheet.warnings.join(', ')} 사용 여부를 확인하세요.</p>}
+      {warnInfo.allergies.length>0&&<p className="warning" role="alert">알레르기 재료 포함 · {warnInfo.allergies.join(', ')}<br/>보호자와 사용 여부를 반드시 확인하세요.</p>}
+      {warnInfo.avoids.length>0&&<p className="caution" role="alert">주의 재료 포함 · {warnInfo.avoids.join(', ')}<br/>보호자와 사용 여부를 확인하세요.</p>}
+      {(warnInfo.hasMedical||Boolean(dog.medicalNote?.trim()))&&<p className="notice">질환 · 병력 메모 확인 필요{dog.medicalNote?.trim()?` · ${dog.medicalNote}`:''}{'\n'}참고용 기록이며 질환 적합성은 자동 판정하지 않아요.</p>}
       {b.menus.map(m=><div className="between tabular" key={m.recipeId}>
         <b>{recipeFor(w,m).name} <small className="muted">v{m.version}</small></b><b>{m.scale}배</b>
       </div>)}
@@ -206,7 +222,10 @@ export function BookingEditor(props:Editing) {
   type Draft = Menu & { input?:string }
   const [menus,setMenus]=useState<Draft[]>(b?.menus??(newest[0]?[{recipeId:newest[0].id,version:newest[0].version,scale:1}]:[]))
   const dog=w.dogs.find(d=>d.id===dogId)
-  const conflicts=w.ingredients.filter(i=>dog?.avoid.includes(i.id)&&menus.some(m=>recipeFor(w,m).parts.some(p=>p.ingredientId===i.id)))
+  const usedIngIds=menus.flatMap(m=>recipeFor(w,m).parts.map(p=>p.ingredientId))
+  const conflicts=classifyDogConflicts(dog,usedIngIds,w.ingredients)
+  const dogAllergies=w.ingredients.filter(i=>dog?.allergies?.includes(i.id))
+  const dogAvoids=w.ingredients.filter(i=>dog?.avoid.includes(i.id)&&!dog?.allergies?.includes(i.id))
   const update=(index:number,patch:Partial<Draft>)=>setMenus(menus.map((m,n)=>index===n?{...m,...patch}:m))
   async function save(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -228,7 +247,8 @@ export function BookingEditor(props:Editing) {
         <label className="field">시간<input required type="time" name="time" defaultValue={b?.time??'11:00'}/></label>
       </div>
       <label className="field">강아지 · 보호자<select value={dogId} onChange={e=>selectDog(e.target.value)}>{w.dogs.map(d=><option key={d.id} value={d.id}>{d.name} · {d.owner}님 ({d.weight}kg)</option>)}</select></label>
-      {!!dog?.avoid.length&&<p className="small muted">주의 재료 · {w.ingredients.filter(i=>dog.avoid.includes(i.id)).map(i=>i.name).join(', ')}</p>}
+      {dogAllergies.length>0&&<p className="small muted">알레르기 · {dogAllergies.map(i=>i.name).join(', ')}</p>}
+      {dogAvoids.length>0&&<p className="small muted">주의 재료 · {dogAvoids.map(i=>i.name).join(', ')}</p>}
       <div className="between"><h3>레시피와 배수</h3>
         <button className="text-btn" type="button" disabled={menus.length>=newest.length} onClick={()=>{
           const r=newest.find(r=>!menus.some(m=>r.id===m.recipeId))
@@ -254,7 +274,9 @@ export function BookingEditor(props:Editing) {
           </div>
         </div>
       })}
-      {!!conflicts.length&&<p className="warning" role="alert">식이 주의 · {conflicts.map(i=>i.name).join(', ')} 포함<br/>예약 전에 보호자와 재료를 확인하세요.</p>}
+      {conflicts.allergyNames.length>0&&<p className="warning" role="alert">알레르기 주의 · {conflicts.allergyNames.join(', ')} 포함<br/>예약 전에 보호자와 반드시 확인하세요.</p>}
+      {conflicts.avoidNames.length>0&&<p className="caution" role="alert">주의 재료 · {conflicts.avoidNames.join(', ')} 포함<br/>예약 전에 보호자와 재료를 확인하세요.</p>}
+      {conflicts.hasMedical&&<p className="notice">질환 · 병력 메모 확인 필요 · {dog?.medicalNote}{'\n'}참고용 기록이며 질환 적합성은 자동 판정하지 않아요.</p>}
       <label className="field">담당자<input required name="staff" maxLength={100} defaultValue={b?.staff??session.name}/></label>
       <label className="field">특이사항<textarea name="note" maxLength={1000} defaultValue={b?.note} rows={2} placeholder="수업 전에 확인할 내용을 남겨주세요."/></label>
       <button className="btn primary" disabled={busy}>{b?'수정 저장':'예약 저장'}</button>

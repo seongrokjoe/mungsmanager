@@ -148,7 +148,7 @@
 
 .consult-meta-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -222,6 +222,16 @@
   border-radius: 50%;
   background: var(--clay);
   flex-shrink: 0;
+}
+
+.consult-avoid-chip.caution {
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border-color: var(--warn-line);
+}
+
+.consult-avoid-chip.caution::before {
+  background: var(--warn);
 }
 
 .consult-avoid-chip.muted {
@@ -877,9 +887,6 @@
 @media (max-width: 480px) {
   .consult-meta-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .consult-meta-grid .consult-meta-item:last-child {
-    grid-column: 1 / -1;
   }
   .consult-table-row {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.78fr) minmax(0, 0.92fr) minmax(0, 0.95fr);

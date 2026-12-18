@@ -40,6 +40,7 @@ import {
   suggestScale,
 } from './consultMath'
 import type { ConsultProps, ConsultWorkshop } from './consultTypes'
+import { getNonAllergyAvoids } from './dogProfileMath'
 import './consult.css'
 
 const numFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 })
@@ -273,9 +274,15 @@ export default function Consult(props: ConsultProps) {
     return calcTotalIngredients(menuCalcs, workshop.ingredients, dog.avoid)
   }, [menuCalcs, workshop.ingredients, dog])
 
+  const allergyIngredients = useMemo(() => {
+    if (!dog?.allergies?.length) return []
+    return dog.allergies.map((id) => workshop.ingredients.find((i) => i.id === id)?.name ?? id)
+  }, [dog, workshop.ingredients])
+
   const avoidIngredients = useMemo(() => {
     if (!dog) return []
-    return dog.avoid.map((id) => workshop.ingredients.find((i) => i.id === id)?.name ?? id)
+    const nonAllergy = getNonAllergyAvoids(dog.avoid, dog.allergies)
+    return nonAllergy.map((id) => workshop.ingredients.find((i) => i.id === id)?.name ?? id)
   }, [dog, workshop.ingredients])
 
   const pastClasses = useMemo(() => {
@@ -611,29 +618,48 @@ export default function Consult(props: ConsultProps) {
                   <strong className="num">{dog.weight}kg</strong>
                 </div>
                 <div className="consult-meta-item">
+                  <span>목표 체중</span>
+                  <strong className="num">
+                    {dog.targetWeight ? `${dog.targetWeight}kg` : '미설정'}
+                  </strong>
+                </div>
+                <div className="consult-meta-item">
                   <span>수업 메뉴</span>
                   <strong className="num">{booking.menus.length}종</strong>
                 </div>
               </div>
 
-              {/* 주의 재료 강조 칩 */}
+              {/* 알레르기 · 주의 재료 칩 */}
               <div className="consult-avoid-box">
                 <span className="consult-avoid-label">
                   <AlertTriangle size={15} />
-                  식이 주의 재료
+                  알레르기 · 식이 주의 재료
                 </span>
                 <div className="consult-chip-list">
-                  {avoidIngredients.length > 0 ? (
-                    avoidIngredients.map((name) => (
-                      <span key={name} className="consult-avoid-chip">
-                        {name}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="consult-avoid-chip muted">등록된 주의 재료 없음</span>
+                  {allergyIngredients.map((name) => (
+                    <span key={'allergy-' + name} className="consult-avoid-chip">
+                      알레르기 · {name}
+                    </span>
+                  ))}
+                  {avoidIngredients.map((name) => (
+                    <span key={'avoid-' + name} className="consult-avoid-chip caution">
+                      주의 · {name}
+                    </span>
+                  ))}
+                  {allergyIngredients.length === 0 && avoidIngredients.length === 0 && (
+                    <span className="consult-avoid-chip muted">등록된 알레르기·주의 재료 없음</span>
                   )}
                 </div>
               </div>
+
+              {/* 질환·병력 메모 (참고용, 적합성 자동 판정 없음) */}
+              {dog.medicalNote?.trim() && (
+                <div className="consult-info-line">
+                  <span>질환 · 병력 메모 (확인 필요)</span>
+                  <p>{dog.medicalNote}</p>
+                  <small className="muted">참고용 기록이며 질환 적합성을 자동 판정하지 않아요.</small>
+                </div>
+              )}
 
               {/* 현재 메뉴에 주의 재료 포함 경고 */}
               {totalCalc && totalCalc.avoidWarnings.length > 0 && (
@@ -646,9 +672,21 @@ export default function Consult(props: ConsultProps) {
                 </div>
               )}
 
-              {/* 강아지 특이사항 / 예약 메모 */}
-              {(dog.note || booking.note) && (
+              {/* 강아지 특이사항 / 식이 제한 / 급여량 / 예약 메모 */}
+              {(dog.note || booking.note || dog.dietNote?.trim() || dog.feedingNote?.trim()) && (
                 <div className="consult-note-blocks">
+                  {dog.dietNote?.trim() && (
+                    <div className="consult-info-line">
+                      <span>식이 제한</span>
+                      <p>{dog.dietNote}</p>
+                    </div>
+                  )}
+                  {dog.feedingNote?.trim() && (
+                    <div className="consult-info-line">
+                      <span>급여량 메모</span>
+                      <p>{dog.feedingNote}</p>
+                    </div>
+                  )}
                   {dog.note && (
                     <div className="consult-info-line">
                       <span>강아지 특이사항</span>

@@ -141,11 +141,13 @@ input:focus, select:focus, textarea:focus {
 }
 .pill.warn { color: var(--ink); background: var(--surface-subtle); border-color: var(--line) }
 .pill.warn::before { background: var(--clay) }
+.pill.caution { color: var(--ink-secondary); background: var(--surface-subtle); border-color: var(--warn-line) }
+.pill.caution::before { background: var(--warn) }
 .pill.demo { color: var(--muted); background: var(--surface-subtle); border-color: var(--line) }
 .pill.demo::before { background: var(--muted) }
 
 /* Notices & Warnings */
-.notice, .warning {
+.notice, .warning, .caution {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.55;
@@ -162,6 +164,11 @@ input:focus, select:focus, textarea:focus {
   background: var(--danger-soft);
   color: #7D2A1F;
   border-color: var(--danger-line);
+}
+.caution {
+  background: var(--peach);
+  color: var(--warn);
+  border-color: var(--warn-line);
 }
 
 /* Buttons */
@@ -592,6 +599,8 @@ aside .brand { padding: 4px 10px }
 .booking-row strong { font-size: 15px; font-weight: 650; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px }
 .booking-row .owner { font-size: 13px; color: var(--muted); font-weight: 500 }
 .booking-row .warn { margin-top: 6px }
+.booking-tags { margin-top: 6px; gap: 5px }
+.booking-tags .warn { margin-top: 0 }
 .booking-row.cancelled { opacity: 0.58 }
 .booking-row.cancelled strong { text-decoration: line-through }
 
@@ -614,6 +623,8 @@ aside .brand { padding: 4px 10px }
 .reminder small { color: var(--muted); font-size: 13px }
 .stock-note { background: var(--surface); border-color: var(--line) }
 .stock-note > svg:first-child { color: var(--pine) }
+.caution-note { background: var(--peach); border-color: var(--warn-line) }
+.caution-note > svg:first-child { color: var(--warn) }
 .reminders .text-btn { align-self: start }
 
 /* Dialogs, Modals & Toast */
