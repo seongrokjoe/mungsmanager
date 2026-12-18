@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import {
   ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ClipboardList,
-  CookingPot, Package, PencilLine, Plus, ShoppingBasket, Trash2
+  CookingPot, NotebookPen, Package, PencilLine, Plus, ShoppingBasket, Trash2
 } from 'lucide-react'
 import type { Booking, Menu, Props, Workshop } from './types'
 import { Modal, Period, add, dayNames, grams, monthStart, shortDate, weekStart, won } from './ui'
@@ -52,7 +52,12 @@ export function Dashboard(props:ScheduleProps) {
       <section className="card stack">
         <div className="between"><h2>오늘의 일정</h2><button className="text-btn" onClick={()=>go('calendar')}>캘린더<ChevronRight/></button></div>
         <div>
-          {bookings.map(b=><BookingRow key={b.id} {...props} booking={b} open={()=>show(b)}/>)}
+          {bookings.map(b=><div key={b.id} className="booking-item">
+            <BookingRow {...props} booking={b} open={()=>show(b)} compact={Boolean(props.openConsult)}/>
+            {props.openConsult&&<button type="button" className="btn small consult-entry"
+              aria-label={(w.dogs.find(d=>d.id===b.dogId)?.name??'')+' 수업 진행 열기'}
+              onClick={()=>props.openConsult?.(b.id)}><NotebookPen size={15}/>수업 진행</button>}
+          </div>)}
           {batches.map(b=><button key={b.id} className="booking-row" onClick={()=>go('production')}>
             <span className="slot batch">생산</span>
             <span><strong>{b.name}</strong><small>{b.quantity}개 · {statusText[b.status]}</small></span><ChevronRight/>
@@ -138,7 +143,7 @@ export function Schedule(props:ScheduleProps) {
   </div>
 }
 
-function BookingRow({state:{workshop:w,plan},booking:b,open,showDate}:Props&{booking:Booking;open:()=>void;showDate?:boolean}) {
+function BookingRow({state:{workshop:w,plan},booking:b,open,showDate,compact}:Props&{booking:Booking;open:()=>void;showDate?:boolean;compact?:boolean}) {
   const dog=w.dogs.find(d=>d.id===b.dogId)!
   const warning=plan.sheets.find(s=>s.id===b.id)?.warnings.length
   return <button className={'booking-row '+b.status} onClick={open}>
@@ -147,7 +152,7 @@ function BookingRow({state:{workshop:w,plan},booking:b,open,showDate}:Props&{boo
       <strong>{dog.name} <span className="owner">{dog.owner}님</span>{b.status!=='planned'&&<span className="pill">{statusText[b.status]}</span>}</strong>
       <small>{menuText(w,b.menus)}</small>
       {!!warning&&b.status==='planned'&&<span className="pill warn">식이 주의</span>}
-    </span><ChevronRight/>
+    </span>{!compact&&<ChevronRight/>}
   </button>
 }
 
@@ -178,6 +183,7 @@ function BookingDetails(props:Editing) {
         </div>)}
         {session.role!=='staff'&&<div className="between">재료비<strong>{won(sheet.cost)}</strong></div>}
       </div>}
+      {mode==='detail'&&b.status!=='cancelled'&&props.openConsult&&<button type="button" className="btn block" onClick={()=>{close();props.openConsult?.(b.id)}}><NotebookPen size={17}/>수업 진행 열기</button>}
       {mode==='detail'&&b.status==='planned'&&<>
         <div className="row"><button className="btn danger block" onClick={()=>set('cancel')}>예약 취소</button>
         <button className="btn block" onClick={()=>set('edit')}><PencilLine size={17}/>예약 수정</button></div>

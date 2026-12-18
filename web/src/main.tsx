@@ -114,6 +114,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
   const [state,setState] = useState<State>()
   const [range,changeRange] = useState<string[]>([])
   const [page,current] = useState<Page>('home')
+  const [consultId,setConsultId] = useState<string>()
   const [busy,working] = useState(false)
   const [error,fail] = useState('')
   const [adding,newBooking] = useState(false)
@@ -182,7 +183,14 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
       working(true)
       load().catch(err=>isExpired(err)?exit():fail(message(err))).finally(()=>{lock.current=false;working(false)})
     }
+    setConsultId(undefined)
     current(next);newBooking(false);showProfile(false)
+    window.scrollTo(0,0)
+  }
+  function openConsult(bookingId:string) {
+    if(lock.current) return
+    setConsultId(bookingId)
+    current('consult');newBooking(false);showProfile(false)
     window.scrollTo(0,0)
   }
   const [from,to]=range
@@ -211,7 +219,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
     catch(err){if(isExpired(err)) exit();else toast(message(err))}
   }
   if(!state || error) return <Loading error={error}/>
-  const props:Props = {state,session,page,from,to,setRange,go,mutate,busy,toast}
+  const props:Props = {state,session,page,from,to,setRange,go,openConsult,mutate,busy,toast}
   const items=links.filter(p=>p!=='audit'||session.role!=='staff')
   function link(p:Page,mobile=false) {
     const [title,Icon] = navigation[p]
@@ -242,7 +250,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
       {stale&&<p role="alert" className="warning">새 데이터를 불러오지 못했어요. 작업 전 새로고침해 주세요.</p>}
       {home && busy && (from!==state.today || to!==state.today)?<p>오늘의 일정을 불러오는 중…</p>:home ? <Dashboard {...props} addBooking={add}/>
         :page==='calendar'||page==='bookings'?<Schedule {...props} addBooking={add}/>
-        :page==='consult'?<Consult {...props}/>
+        :page==='consult'?<Consult {...props} bookingId={consultId}/>
         :page==='inventory'?<Inventory {...props}/>
         :page==='prep'||page==='shopping'?<Planning {...props}/>
         :page==='more'? <div className="card stack">

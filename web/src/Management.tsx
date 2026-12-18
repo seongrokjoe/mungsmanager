@@ -26,9 +26,11 @@ function SearchBar({filter,setFilter,hint,children}:{filter:string;setFilter:(v:
 function TextField({label,value='',name,optional=false}:{label:string;name:string;value?:string;optional?:boolean}){
   return <label className="field">{label}<input name={name} required={!optional} defaultValue={value} maxLength={60}/></label>
 }
-function Quantity({label,name,value,min=0,step='0.001'}:{label:string;name:string;value?:number;min?:number;step?:string}){
-  return <label className="field">{label}<input name={name} inputMode={step==='1'?'numeric':'decimal'} step={step} min={min} required type="number" defaultValue={value}/></label>
+function Quantity({label,name,value,min=0,max,step='0.001'}:{label:string;name:string;value?:number;min?:number;max?:number;step?:string}){
+  return <label className="field">{label}<input name={name} inputMode={step==='1'?'numeric':'decimal'} step={step} min={min} max={max} required type="number" defaultValue={value}/></label>
 }
+const toPct = (ratio: number) => Number((ratio * 100).toFixed(2))
+const fromPct = (pct: number) => Number((pct / 100).toFixed(4))
 function field(data:FormData,key:string){return String(data.get(key)??'').trim()}
 function current(w:Workshop){
   return w.recipes.filter(r=>!w.recipes.some(n=>n.id===r.id && n.version>r.version))
@@ -53,7 +55,7 @@ function Inventory(p:Props){
   const open=(i:Ingredient,k:StockKind)=>{setActive(i);setKind(k)}
   return <>
     <SearchBar filter={filter} setFilter={setFilter} hint="재료 또는 구매처 검색">
-      {manager&&<button className="btn primary" onClick={()=>setEdit({id:'',name:'',stock:0,safety:0,incoming:0,packGrams:1000,packPrice:0,storage:'냉장',supplier:''})}><Plus size={17}/>재료 등록</button>}
+      {manager&&<button className="btn primary" onClick={()=>setEdit({id:'',name:'',stock:0,safety:0,incoming:0,packGrams:1000,packPrice:0,storage:'냉장',supplier:'',loss:0})}><Plus size={17}/>재료 등록</button>}
     </SearchBar>
     <div className="between wrap">
       <span className="muted small">전체 예정 수업과 생산 기준</span>
@@ -69,7 +71,7 @@ function Inventory(p:Props){
         <div><span>사용 예정</span><b className={short(i)?'mg-low':''}>{grams(reserved(i))}</b></div>
         <div><span>입고 예정</span><b>{grams(i.incoming)}</b></div>
       </div>
-      <p className="small muted">안전재고 {grams(i.safety)} · {i.supplier}<br/>한 팩 {grams(i.packGrams)}{manager&&' · '+won(i.packPrice)}</p>
+      <p className="small muted">안전재고 {grams(i.safety)}{(i.loss??0)>0&&` · 손실률 ${toPct(i.loss!)}%`} · {i.supplier}<br/>한 팩 {grams(i.packGrams)}{manager&&' · '+won(i.packPrice)}</p>
       <div className="row">
         <button className="btn block" onClick={()=>open(i,'count')}><ClipboardCheck size={17}/>재고 조정</button>
         <button className="btn primary block" onClick={()=>open(i,'receive')}><ArrowDownToLine size={17}/>입고</button>
@@ -93,7 +95,8 @@ function Inventory(p:Props){
         e.preventDefault()
         const f=new FormData(e.currentTarget)
         const ingredient={...edit,name:field(f,'name'),supplier:field(f,'supplier'),storage:field(f,'storage'),
-          safety:Number(f.get('safety')),stock:edit.id?edit.stock:Number(f.get('stock')),packPrice:Number(f.get('packPrice')),packGrams:Number(f.get('packGrams'))}
+          safety:Number(f.get('safety')),stock:edit.id?edit.stock:Number(f.get('stock')),packPrice:Number(f.get('packPrice')),packGrams:Number(f.get('packGrams')),
+          loss:fromPct(Number(f.get('lossPercent')))}
         if(await p.mutate('/api/ingredients',{ingredient},'재료 정보를 저장했어요.')) setEdit(undefined)
       }}>
         {linked?<label className="field">재료명<input name="name" readOnly value={edit.name}/>
@@ -104,7 +107,9 @@ function Inventory(p:Props){
           <Quantity label="안전재고 (g)" name="safety" value={edit.safety}/>
           <Quantity name="packGrams" label="한 팩 중량 (g)" min={1} value={edit.packGrams}/>
           <Quantity name="packPrice" label="한 팩 가격 (원)" step="1" min={1} value={edit.packPrice||undefined}/>
+          <Quantity name="lossPercent" label="손질 손실률 (%)" min={0} max={90} step="0.1" value={toPct(edit.loss??0)}/>
         </div>
+        <p className="small muted">손실률은 0~90% 범위로 입력해요. 예: 20%면 순중량 400g 기준 원재료 500g으로 계산해요.</p>
         <TextField label="구매처" name="supplier" value={edit.supplier}/>
         {!edit.id&&<Quantity name="stock" label="현재 보유량 (g)" value={edit.stock}/>}
         <button className="btn primary" disabled={p.busy}>재료 저장</button>
@@ -268,6 +273,11 @@ function Recipes(p:Props){
   const w=p.state.workshop, manager=p.session.role!=='staff'
   const name=(id:string)=>w.ingredients.find(i=>i.id===id)?.name
   const items=current(w).filter(r=>r.name.includes(filter.trim())||r.parts.some(i=>name(i.ingredientId)?.includes(filter.trim())))
+  const expectedWeight=(r:Recipe)=>{
+    const key=r.id+'@'+r.version
+    if(p.state.recipeWeights && key in p.state.recipeWeights) return p.state.recipeWeights[key]
+    return r.parts.reduce((sum,part)=>sum+part.grams,0)*(r.yield??1)
+  }
   function content(r:Recipe){
     return <>
       <ul className="mg-list">{r.parts.map(part=><li key={part.ingredientId}><span>{name(part.ingredientId)}</span><b>{grams(part.grams)}</b></li>)}</ul>
@@ -276,28 +286,30 @@ function Recipes(p:Props){
   }
   return <>
     <SearchBar filter={filter} setFilter={setFilter} hint="레시피 또는 재료 검색">
-      {manager&&<button className="btn primary" onClick={()=>setEdit({id:'',name:'',version:1,method:'',parts:[{ingredientId:w.ingredients[0].id,grams:100}]})}><Plus size={17}/>레시피 등록</button>}
+      {manager&&<button className="btn primary" onClick={()=>setEdit({id:'',name:'',version:1,method:'',yield:1,parts:[{ingredientId:w.ingredients[0].id,grams:100}]})}><Plus size={17}/>레시피 등록</button>}
     </SearchBar>
     <div className="grid">{!items.length&&empty}{items.map(r=><section className="card stack" key={r.id}>
       <div className="between">
-        <div className="mg-line"><h3>{r.name}</h3><span className="pill demo">v{r.version}</span></div>
+        <div className="mg-line"><h3>{r.name}</h3><span className="pill demo">v{r.version}</span>{(r.yield??1)!==1&&<span className="pill demo">수율 {toPct(r.yield!)}%</span>}</div>
         {manager&&<button className="icon-btn" aria-label={r.name+' 수정'} onClick={()=>setEdit(r)}><Pencil size={17}/></button>}
       </div>
-      <div className="between wrap small"><span className="muted">1배 기준 · 재료 {r.parts.length}종</span>{manager&&<b className="tabular">재료비 {won(p.state.recipeCosts[r.id+'@'+r.version])}</b>}</div>
+      <div className="between wrap small"><span className="muted tabular">1배 기준 · 재료 {r.parts.length}종 · 완성 예상 {grams(expectedWeight(r))}</span>{manager&&<b className="tabular">재료비 {won(p.state.recipeCosts[r.id+'@'+r.version])}</b>}</div>
       {content(r)}
       {r.version>1&&<details className="mg-details"><summary>이전 버전 보기</summary>
-        {w.recipes.filter(old=>old.id===r.id&&old.version!==r.version).reverse().map(old=><div className="stack mg-details" key={old.version}><b>v{old.version} · {old.name}</b>{content(old)}</div>)}
+        {w.recipes.filter(old=>old.id===r.id&&old.version!==r.version).reverse().map(old=><div className="stack mg-details" key={old.version}><div className="between wrap small"><b>v{old.version} · {old.name}</b><span className="muted tabular">완성 예상 {grams(expectedWeight(old))}{(old.yield??1)!==1?` · 수율 ${toPct(old.yield!)}%`:''}</span></div>{content(old)}</div>)}
       </details>}
     </section>)}</div>
     {edit&&<Modal title={edit.id?'새 버전 만들기':'레시피 등록'} onClose={()=>setEdit(undefined)}>
       <form className="stack" onSubmit={async e=>{
         e.preventDefault()
         const f=new FormData(e.currentTarget)
-        const recipe={...edit,name:field(f,'name'),method:field(f,'method'),parts:edit.parts.map((part,n)=>({...part,grams:Number(f.get(part.ingredientId+'-'+n))}))}
+        const recipe={...edit,name:field(f,'name'),method:field(f,'method'),yield:fromPct(Number(f.get('yieldPercent'))),parts:edit.parts.map((part,n)=>({...part,grams:Number(f.get(part.ingredientId+'-'+n))}))}
         if(await p.mutate('/api/recipes',{recipe},'레시피를 저장했어요.')) setEdit(undefined)
       }}>
         {edit.id&&<p className="notice">기존 수업과 생산 계획은 원래 레시피를 유지해요.</p>}
         <TextField label="레시피명" name="name" value={edit.name}/>
+        <Quantity name="yieldPercent" label="조리 수율 (%)" min={10} max={200} step="0.1" value={toPct(edit.yield??1)}/>
+        <p className="small muted">10~200% 범위로 입력해요. 기본값 100%이며 완성 예상 중량 계산에만 사용해요.</p>
         <b>1배 기준 재료와 중량 (g)</b>
         {edit.parts.map((part,n)=><div className="mg-part" key={part.ingredientId}>
           <select value={part.ingredientId} aria-label={'재료 '+(n+1)} onChange={e=>{
