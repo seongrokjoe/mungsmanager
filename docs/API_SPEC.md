@@ -404,3 +404,90 @@ C# decimal로 계산한다. 중량과 원본 성분값은 기존 정밀도(v3 �
 - SQLite는 파일 기반 단일 쓰기와 기본 키·고유 키 오류 1555/2067을 사용한다. PostgreSQL은 동시 쓰기와 고유성 오류 23505를 사용한다. SQLite의 시각은 텍스트, PostgreSQL은 `timestamp with time zone`으로 마이크로초 정밀도까지 저장한다. 요청 ID는 앱에서 공백만 있는 값, 128자 초과와 널 문자를 거부한다. SQLite의 문자열 길이 제약과 PostgreSQL의 varchar(128) 차이를 보완한다.
 - 웹 시작 전에 `dotnet Mungs.dll --migrate-to-postgres <원본 SQLite 파일>`을 실행한다. 원본은 읽기 전용 트랜잭션으로 열며, 대상의 현재 전용 스키마에 다른 테이블이나 기존 리비전이 있으면 거부한다. 테이블이 없으면 동일 EF 모델로 생성한다. 모든 리비전과 요청 이력을 재직렬화 없이 복사하고 원본·대상의 리비전 수, 전체 감사 수, 최신 리비전 번호, 최신 스냅샷 UTF-8 SHA-256을 출력·대조한 뒤 일치할 때만 대상 트랜잭션을 커밋한다. 실패 시 종료 코드는 1이다.
 - PostgreSQL에서는 SQLite 자동 백업을 건너뛰고 경고를 기록한다. `automation.json`은 별도 파일이며 DB 이관 및 덤프에 포함되지 않는다. [배포 준비 초안](DEPLOYMENT.md)에 설정·백업·되돌리기와 검증 절차를 정리했다. `dotnet test -c Release --nologo`는 기본적으로 SQLite 이관과 공급자별 스키마 생성 SQL을 검증한다. 실제 PostgreSQL 통합 테스트는 `MUNGS_TEST_POSTGRES`가 있을 때만 로컬 테스트 DB에서 실행한다.
+
+## 현장 사용성 개편 (계약 v11, 2026-12-19)
+
+사용자 요구 1~9번을 반영한다. 외부 AI, 음성 인식, 알림과 실제 스토어 인증은 이번 범위에서 제외한다. 공통 변경 규칙(`revision`, `requestId`, 역할 헤더, 재전송)과 decimal·한국 날짜·g·원 단위를 유지한다. 이전 DB는 아래 기본값으로 읽고 다음 변경 때 함께 저장한다.
+
+### 날짜 메모
+
+- `workshop.dayNotes`는 `{id, date, text, actor, updatedAt}[]`다. 예약과 무관한 날짜별 중요 내용이다. `updatedAt`은 +09:00 시각이다.
+- `POST /api/daynotes`는 세 역할 모두 `note: {id, date, text}`를 저장한다. 새 ID는 빈 문자열이다. `text`는 앞뒤 공백 제거 후 1~200자이며 같은 날짜에 최대 20건이다.
+- `POST /api/daynotes/{id}/delete`는 공통 속성만 보낸다. 없는 ID는 400이다.
+- 캘린더 칸에는 그 날의 취소되지 않은 예약(시각, 강아지, 보호자), 생산 기간, 날짜 메모를 표시한다. 별도 조회 API는 없다. `workshop` 전체 목록을 사용한다.
+
+### 재료 분류
+
+- `Ingredient.category`는 `meat`(육류·생선), `vegetable`(채소·과일), `grain`(곡물), `other`(기타) 중 하나다. 화면 표시 이름과 순서는 `web/src/categories.ts`를 따른다.
+- `POST /api/ingredients`에서 생략하면 기존 값, 신규면 `other`다. 다른 값은 400이다.
+- 분류가 없는 이전 데이터는 이름으로 추정한다. 닭·소·돼지·오리·양고기·연어·생선·고기·육·간·염통 → `meat`, 쌀·현미·귀리·보리·퀴노아·밥·오트 → `grain`, 그 외 알려진 채소·과일 이름 → `vegetable`, 나머지는 `other`다. 시드에도 명시한다.
+
+### 기간별 장보기와 재고 예측
+
+- 서버 변경은 없다. 기존 `GET /api/state?from&to`의 `plan.needs`를 사용한다.
+- 기본 기간은 장보기 오늘~+2일, 재고 관리 오늘~+5일이다. 메뉴로 들어올 때 기본값으로 바꾸고 화면 안에서는 사용자가 바꾼 기간을 유지한다.
+- 재고 상태는 재료별로 다음 순서로 판정한다. 화면 공통 함수로 계산하고 단위 테스트를 둔다.
+  - 부족: `stock < required`. 지금 보유량만으로 기간 소요량이 모자란다.
+  - 부족 예상: `stock + incoming < required + safety`
+  - 여유: 그 외
+
+### 판매 제품과 생산 기간
+
+- `SalesProduct`에 `recipeId`(string|null)와 `unitsPerBatch`(1배당 생산 개수, 1~100000 정수|null)를 추가한다.
+  - `POST /api/products`의 새 형식은 `product: {id, name, price, recipeId, unitsPerBatch, active}`다. 레시피는 최신 버전을 쓴다. `menus`를 보내지 않으면 기존 `menus`를 보존한다.
+  - 이전 제품의 메뉴가 하나이면 `recipeId`를 그 레시피로 정한다. `unitsPerBatch`는 `max(1, floor(1/scale))`로 정한다. 메뉴가 여러 개면 null로 두고 화면에서 다시 지정하게 한다.
+- `workshop.productionRuns`는 생산 기간 목록이다. `ProductionRun = {id, name, startDate, endDate, status, items, note, completion, completedAt}`.
+  - `status`는 planned, completed, cancelled다. `completion`은 완료 계량표(Sheet)이고 직원에게는 원가 0이다.
+  - `items[]`는 `{productId, recipeId, version, unitsPerBatch, targetQuantity, scale, expectedQuantity, producedQuantity}`다.
+  - `expectedQuantity = floor(scale × unitsPerBatch)`이며 서버가 계산한다. `producedQuantity`는 완료 전 null이다.
+- `POST /api/production/runs`는 세 역할이 `run: {id, name, startDate, endDate, note, items: [{productId, targetQuantity, scale}]}`를 저장한다. 검증 규칙은 다음과 같다.
+  - `startDate ≤ endDate`, 기간은 최대 14일이다.
+  - 항목은 1~10개이며 제품이 중복될 수 없다. 레시피와 1배당 개수가 지정된 활성 제품만 쓸 수 있다.
+  - `targetQuantity`는 1~100000 정수, `scale`은 0.001~10000이다.
+  - `name`은 1~60자이며 생략하면 `M월 생산`이다.
+  - 신규 항목은 제품의 현재 레시피 최신 버전과 1배당 개수를 고정한다. 예정 상태에서 같은 제품을 다시 저장하면 고정값을 유지한다.
+- `POST /api/production/runs/{id}/cancel`은 예정 상태에서만 가능하다.
+- `POST /api/production/runs/{id}/complete`는 선택 필드 `items: [{productId, producedQuantity}]`를 받으며 생략하면 예상 개수를 쓴다.
+  - 한 트랜잭션에서 원재료를 한 번만 차감하고, 이동 이력과 제품별 완제품 기록(`FinishedLot`, 생산일은 `endDate`)을 남긴다.
+  - 완료한 기간은 다시 완료할 수 없다.
+- 소요량: 예정 생산 기간이 조회 범위와 겹치면(`startDate ≤ to` 그리고 `endDate ≥ from`) `plan.sheets`(sheet id = run id)와 `needs.production`에 포함한다. `reserved`에도 포함한다. `earlier`는 `endDate < from`인 예정 기간을 앞선 일정으로 센다. 기존 `batches`도 그대로 계산한다.
+- `GET /api/production/preview?runId=&startDate=&items=제품ID:목표:배수,...`는 세 역할이 조회한다.
+  - `runId`가 있으면 저장된 고정값을 쓰고, `items`가 있으면 저장 전 미리보기다.
+  - 응답 필드:
+    - `items[]`는 `{productId, recipeId, version, unitsPerBatch, targetQuantity, scale, expectedQuantity, surplus, exactScale, suggestions:[{scale, quantity}]}`다.
+    - `sheet`는 `{parts, rawParts, cost}`다.
+    - `needs[]`는 `{ingredientId, category, required, stock, incoming, reservedBefore, shortage}`다.
+    - `cost`와 `amount`가 있다.
+  - `exactScale = target ÷ unitsPerBatch`다. `suggestions`는 0.5배 단위 내림·올림과 정수 배 올림 중 서로 다른 값이며 0보다 크다.
+  - `reservedBefore`는 오늘부터 `startDate` 전날까지 예정된 수업·생산 소요량이다. `shortage = max(0, required + reservedBefore + safety − stock − incoming)`이다. `amount`는 부족분 기준 구매 예상액이다.
+  - 직원에게는 `cost`와 `amount`가 0이다.
+- `GET /api/production/monthly`와 월간 리포트는 생산 기간을 `startDate`의 월로 집계한다. 생산 기간과 기존 생산 일정을 함께 계산한다.
+- 새 DB 시드는 기존 batch 예시 대신 다음 주 3일간의 생산 기간 1건을 만든다. 기존 DB의 batches는 유지한다.
+
+### 상담 녹음
+
+녹음 파일은 DB 스냅샷에 넣지 않는다. `{MUNGS_DATA_DIR}/recordings/{bookingId}/{recordingId}.{ext}`와 같은 폴더의 메타 JSON에 저장한다. 데이터 폴더는 Git에서 제외된다. 백업 대상이 아니므로 한계로 기록한다.
+
+| 경로 | 처리 |
+|---|---|
+| POST /api/recordings | 세 역할이 JSON `{bookingId, contentType}`을 보낸다. 형식은 `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav` 계열만 허용한다. 응답은 `{id}`다. 취소된 예약은 400이다. |
+| POST /api/recordings/{id}/chunk?seq=N | 본문은 오디오 바이트이고 Content-Type은 시작 시 형식이다. 한 조각은 최대 10MB, 녹음 하나는 최대 500MB다. `seq`는 0부터 순서대로 받는다. 이미 받은 `seq`는 바이트 길이가 같으면 성공으로 응답하고 다시 붙이지 않는다. 건너뛴 순서는 409다. |
+| POST /api/recordings/{id}/finish | JSON `{durationSeconds}`를 보낸다. 상태를 `done`으로 바꾼다. |
+| POST /api/recordings/upload?bookingId= | 녹음 앱으로 만든 파일을 한 번에 올린다. 최대 500MB다. |
+| GET /api/recordings?bookingId= | `{id, bookingId, contentType, bytes, durationSeconds, status, actor, createdAt, updatedAt}[]`를 최신 순으로 반환한다. |
+| GET /api/recordings/{id}/file | 범위 요청을 지원하는 재생·다운로드다. |
+| POST /api/recordings/{id}/delete | 대표·관리자만 JSON 공통 속성으로 삭제한다. |
+
+오디오 본문 경로에만 JSON 형식 검사를 면제하고 요청 크기 한도를 따로 둔다. Origin 검사와 인증은 유지한다. 녹음 API는 `revision`을 올리지 않는다. 마이크는 HTTPS 또는 localhost에서만 열린다. 그 밖의 주소에서는 화면에서 파일 올리기를 안내한다.
+
+### 스마트스토어 주문 조회 전용
+
+- `Commerce:ReadOnly`(기본 true)이면 `/api/commerce/orders/{id}/confirm`, `/invoice`, `/api/mock/orders/{id}/ship`은 400 "주문 처리는 스마트스토어에서 진행해 주세요."를 반환한다. 테스트는 설정으로 끌 수 있다.
+- `CommerceOrder`에 선택 필드 `orderedAt`, `ordererName`, `ordererPhone`, `shippingRegion`, `amount`를 추가한다. 가상 주문에는 가상 값만 넣는다.
+  - 전화번호는 저장할 때부터 `010-****-1234` 형태다. 지역은 시·구까지만 쓴다.
+  - 직원 응답은 이름을 가운데 가림(`김*지`)으로 보내고 전화번호는 null이다. 금액은 0이다.
+- 화면은 `workshop.commerceOrders`로 단계별 개수, 목록, 상세를 보여 준다. 처리 버튼은 없다. 스토어·캘린더 연동 화면은 메뉴에서 숨긴다. 실제 네이버 커머스API 연결은 사용자의 애플리케이션 등록과 승인 후 진행한다.
+
+### 숨김
+
+LOT·소비기한 메뉴, 완제품 LOT 목록, 생산 완료 시 소비기한 입력, `expiry` 알림은 화면에서 숨긴다. 서버 데이터와 API는 유지한다.

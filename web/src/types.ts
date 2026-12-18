@@ -1,4 +1,4 @@
-export interface Ingredient { id: string; name: string; stock: number; safety: number; incoming: number; packGrams: number; packPrice: number; supplier: string; storage: string; loss?: number }
+export interface Ingredient { id: string; name: string; stock: number; safety: number; incoming: number; packGrams: number; packPrice: number; supplier: string; storage: string; loss?: number; category?: IngredientCategory }
 export interface Part { ingredientId: string; grams: number }
 export interface Recipe { id: string; version: number; name: string; method: string; parts: Part[]; yield?: number }
 export interface Owner { id: string; name: string; contact?: string | null; note?: string }
@@ -12,7 +12,7 @@ export interface Menu { recipeId: string; version: number; scale: number }
 export type Status = 'planned' | 'completed' | 'cancelled'
 export interface Booking { id: string; date: string; time: string; dogId: string; staff: string; note: string; status: Status; menus: Menu[] }
 export interface Batch { id: string; date: string; name: string; quantity: number; status: Status; menus: Menu[]; productId?: string | null }
-export interface SalesProduct { id: string; name: string; price: number; menus: Menu[]; active: boolean }
+export interface SalesProduct { id: string; name: string; price: number; menus: Menu[]; active: boolean; recipeId?: string | null; unitsPerBatch?: number | null }
 export interface ProductionTarget { productId: string; month: string; quantity: number }
 export interface FinishedLot { id: string; productId?: string | null; productName: string; producedAt: string; quantity: number; remaining: number; expiresAt?: string | null; batchId: string }
 export interface ShipmentLine { lotId: string; quantity: number }
@@ -22,7 +22,8 @@ export interface Purchase {
   lines:{ingredientId:string;supplier:string;packGrams:number;packPrice:number;packs:number}[]
   amount:number; decidedBy:string|null
 }
-export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; owners?: Owner[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[]; products?: SalesProduct[]; productionTargets?: ProductionTarget[]; finishedLots?: FinishedLot[]; shipments?: Shipment[]; mockOrderMonth?: string | null }
+export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; owners?: Owner[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[]; products?: SalesProduct[]; productionTargets?: ProductionTarget[]; finishedLots?: FinishedLot[]; shipments?: Shipment[]; mockOrderMonth?: string | null
+  dayNotes?: DayNote[]; productionRuns?: ProductionRun[]; commerceOrders?: CommerceOrder[] }
 export interface Sheet { id: string; parts: Part[]; cost: number; warnings: string[]; byMenu?: Part[][] | null; rawParts?: Part[]; rawByMenu?: Part[][] | null }
 export interface Need { ingredientId: string; classes: number; production: number; required: number; shortage: number; packs: number; amount: number }
 export interface Plan { sheets: Sheet[]; needs: Need[]; cost: number; amount: number }
@@ -46,4 +47,28 @@ export interface Props {
   mutate: (path: string, body: object, success?: string) => Promise<boolean>
   busy: boolean
   toast: (text: string) => void
+}
+
+// 계약 v11 (docs/API_SPEC.md '현장 사용성 개편')
+export type IngredientCategory = 'meat' | 'vegetable' | 'grain' | 'other'
+export interface DayNote { id: string; date: string; text: string; actor: string; updatedAt: string }
+export interface RunItem {
+  productId: string; recipeId: string; version: number; unitsPerBatch: number
+  targetQuantity: number; scale: number; expectedQuantity: number; producedQuantity?: number | null
+}
+export interface ProductionRun {
+  id: string; name: string; startDate: string; endDate: string; status: Status
+  items: RunItem[]; note: string; completion?: Sheet | null; completedAt?: string | null
+}
+export interface RunPreviewItem extends RunItem { surplus: number; exactScale: number; suggestions: { scale: number; quantity: number }[] }
+export interface RunNeed { ingredientId: string; category: IngredientCategory; required: number; stock: number; incoming: number; reservedBefore: number; shortage: number }
+export interface RunPreview { items: RunPreviewItem[]; sheet: { parts: Part[]; rawParts: Part[]; cost: number }; needs: RunNeed[]; cost: number; amount: number }
+export interface CommerceOrder {
+  id: string; product: string; quantity: number; status: string; changedAt: string
+  carrier?: string | null; trackingNumber?: string | null
+  orderedAt?: string | null; ordererName?: string | null; ordererPhone?: string | null; shippingRegion?: string | null; amount?: number | null
+}
+export interface Recording {
+  id: string; bookingId: string; contentType: string; bytes: number; durationSeconds?: number | null
+  status: 'recording' | 'done'; actor: string; createdAt: string; updatedAt: string
 }
