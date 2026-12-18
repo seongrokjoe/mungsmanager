@@ -15,6 +15,11 @@ public record Consultation(string Id, string BookingId, string Notes, decimal? W
 public record WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor);
 public record Booking(string Id, string Date, string Time, string DogId, string Staff, string Note, string Status, List<Menu> Menus, Sheet? Completion = null);
 public record Batch(string Id, string Date, string Name, int Quantity, string Status, List<Menu> Menus, Sheet? Completion = null);
+public record WorkTask(string Id, string Title, string Detail, string? Assignee, string? DueDate, string Status,
+    string CreatedBy, string? CompletedBy = null, string? CompletedAt = null,
+    string? BookingId = null, string? BatchId = null, string? PurchaseId = null, string? LotId = null,
+    string Source = "manual", string? RuleKey = null, string? TargetId = null);
+public record Alert(string Kind, string Severity, string Title, string Content, string RelatedId, string Screen);
 public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<Dog> Dogs, List<Booking> Bookings, List<Batch> Batches)
 {
     public List<Purchase> Purchases { get; init; } = [];
@@ -22,6 +27,7 @@ public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<
     public List<WeightLog> WeightLogs { get; init; } = [];
     public List<StockLot> Lots { get; init; } = [];
     public List<StockMovement> StockMovements { get; init; } = [];
+    public List<WorkTask> Tasks { get; init; } = [];
 }
 public record Sheet(string Id, List<Part> Parts, decimal Cost, List<string> Warnings, List<List<Part>>? ByMenu = null)
 {
