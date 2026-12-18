@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -20,17 +21,17 @@ public static class AutomationSetup
     {
         app.MapGet("/api/automation", (WorkshopWorker worker) => worker.Snapshot())
             .RequireAuthorization();
-        app.MapPost("/api/automation", (Control control, ClaimsPrincipal user, WorkshopWorker worker) =>
+        app.MapPost("/api/automation", async (Control control, ClaimsPrincipal user, WorkshopWorker worker) =>
         {
             if (control.Paused is not bool paused)
                 return Results.BadRequest(new { message = "자동화 중지 여부를 선택해 주세요." });
-            worker.SetPaused(paused, user.Identity!.Name!);
+            await worker.SetPaused(paused, user.Identity!.Name!);
             return Results.Ok(worker.Snapshot());
         }).RequireAuthorization(policy => policy.RequireRole("admin"));
     }
 }
 
-// Only read-only summaries run here. Neither stock writes nor external orders are retried.
+// 요약과 내부 확인 업무만 처리한다. 재고 변경이나 주문은 실행하지 않는다.
 internal sealed class WorkshopWorker : BackgroundService
 {
     private const int MaxAttempts = 3;
@@ -42,6 +43,9 @@ internal sealed class WorkshopWorker : BackgroundService
     private readonly TimeOnly briefing, prep;
     private readonly TimeSpan interval;
     private readonly object gate = new();
+    private readonly SemaphoreSlim taskWrite = new(1, 1);
+    private readonly bool tasksEnabled;
+    private (DateOnly Day, int Revision)? lastScan;
     private DateTimeOffset heartbeat;
     private int generation;
     internal int? ActiveGeneration { get { lock (gate) return journal.State.Paused ? null : generation; } }
@@ -56,6 +60,7 @@ internal sealed class WorkshopWorker : BackgroundService
         var directory = Path.GetFullPath(config["MUNGS_DATA_DIR"] ?? "data", host.ContentRootPath);
         journal = new AutomationJournal(directory, heartbeat, logger);
         var settings = config.GetSection("Automation");
+        tasksEnabled = settings.GetValue("TasksEnabled", true);
         briefing = TimeOnly.ParseExact(settings["BriefingTime"] ?? "07:00", "HH:mm", CultureInfo.InvariantCulture);
         prep = TimeOnly.ParseExact(settings["PrepTime"] ?? "18:00", "HH:mm", CultureInfo.InvariantCulture);
         interval = TimeSpan.FromSeconds(Math.Clamp(settings.GetValue("PollSeconds", 15), 1, 300));
@@ -67,14 +72,19 @@ internal sealed class WorkshopWorker : BackgroundService
             return new { journal.State.Paused, Heartbeat = heartbeat, journal.State.Jobs };
     }
 
-    public void SetPaused(bool paused, string actor)
+    public async Task SetPaused(bool paused, string actor)
     {
-        lock (gate)
+        await taskWrite.WaitAsync();
+        try
         {
-            if (journal.State.Paused == paused) return;
-            journal.Switch(paused, actor, clock.GetUtcNow());
-            generation++;
+            lock (gate)
+            {
+                if (journal.State.Paused == paused) return;
+                journal.Switch(paused, actor, clock.GetUtcNow());
+                generation++;
+            }
         }
+        finally { taskWrite.Release(); }
         logger.LogInformation("Automation paused={Paused} by {Actor}", paused, actor);
     }
 
@@ -103,8 +113,46 @@ internal sealed class WorkshopWorker : BackgroundService
             cycle = generation;
         }
         var time = TimeOnly.FromDateTime(local);
+        if (tasksEnabled)
+        {
+            try { await CreateTasks(day, cycle, stop); }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                logger.LogError(ex, "자동 업무 생성에 실패해 다음 주기에 다시 확인합니다.");
+            }
+        }
         if (time >= briefing) await Run(day, false, cycle, stop);
         if (time >= prep) await Run(day, true, cycle, stop);
+    }
+
+    private async Task CreateTasks(DateOnly day, int cycle, CancellationToken stop)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkshopDb>();
+        if (lastScan == (day, await db.WorkshopRevisions.MaxAsync(r => r.Revision, stop))) return;
+        var store = scope.ServiceProvider.GetRequiredService<Store>();
+        var (revision, workshop) = await store.Read(stop);
+        var next = Domain.GenerateTasks(workshop, day);
+        if (ReferenceEquals(next, workshop))
+        {
+            lastScan = (day, revision);
+            return;
+        }
+
+        // 중지와 저장을 직렬화한다. 중지 후 바로 재개했어도 이전 주기의 결과는 폐기한다.
+        await taskWrite.WaitAsync(stop);
+        try
+        {
+            if (ActiveGeneration != cycle) return;
+            var payload = JsonSerializer.SerializeToElement(new { day });
+            var saved = await store.Change(revision, Guid.NewGuid().ToString("N"), "시스템", "tasks/auto", payload, _ => next);
+            lastScan = (day, saved);
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogInformation(ex, "공방 변경 후 다음 주기에 자동 업무를 다시 확인합니다.");
+        }
+        finally { taskWrite.Release(); }
     }
 
     private async Task Run(DateOnly day, bool tomorrow, int cycle, CancellationToken stop)
