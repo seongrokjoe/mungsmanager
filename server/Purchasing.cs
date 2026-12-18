@@ -36,18 +36,15 @@ public static class Purchasing
             if (request.Amount>limit) throw new ArgumentException("건별 승인 한도를 초과했어요. 요청을 취소하고 구매 계획을 확인해 주세요.");
         }
         var updated = request with { Status=approve?"Completed":"Cancelled", DecidedBy=actor };
-        var ingredients = w.Ingredients.Select(i=>{
-            var line=request.Lines.FirstOrDefault(l=>l.IngredientId==i.Id);
-            if (!approve || line==null) return i;
-            decimal next=i.Incoming + line.PackGrams*line.Packs;
-            if (next>100_000_000) throw new ArgumentException("입고 예정량이 너무 많아요.");
-            return i with { Incoming=next };
-        }).ToList();
-        return w with
+        var result = w with
         {
-            Ingredients=ingredients,
             Purchases=w.Purchases.Select(p=>p.Id==request.Id?updated:p).ToList()
         };
+        if (!approve) return result;
+        var ledger = new Domain.Ledger(result, actor);
+        foreach (var line in request.Lines)
+            ledger.Incoming(line.IngredientId, line.PackGrams * line.Packs, "구매 승인", purchaseId: request.Id);
+        return ledger.Finish();
     }
 
     private static Purchase Quote(Workshop w, string from, string to, string actor)
