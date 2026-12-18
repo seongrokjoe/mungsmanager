@@ -71,10 +71,18 @@ function Shopping(props:Props) {
     </div></Modal>}
   </>
 }
-function Parts({parts,w}:{parts:Part[];w:Workshop}) {
-  return <div className="weights">{parts.map(p=><div className="between" key={p.ingredientId}>
-    <span>{ingredient(w,p.ingredientId).name}</span><b>{grams(p.grams)}</b>
-  </div>)}</div>
+const rawFmt = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
+const rawGrams = (value: number) => rawFmt.format(value) + 'g'
+
+function Parts({parts,rawParts,w}:{parts:Part[];rawParts?:Part[]|null;w:Workshop}) {
+  return <div className="weights">{parts.map(p=>{
+    const raw=rawParts?.find(r=>r.ingredientId===p.ingredientId)?.grams
+    const diff=raw!==undefined&&Math.abs(raw-p.grams)>0.0001
+    return <div className="between" key={p.ingredientId}>
+      <span>{ingredient(w,p.ingredientId).name}</span>
+      <span className="weight-val"><b>{grams(p.grams)}</b>{diff&&<small className="raw-sub">원재료 {rawGrams(raw)}</small>}</span>
+    </div>
+  })}</div>
 }
 function Weighing({sheet:s,w,prices}:{sheet:Sheet;w:Workshop;prices:boolean}) {
   const booking=w.bookings.find(b=>b.id===s.id)
@@ -88,12 +96,12 @@ function Weighing({sheet:s,w,prices}:{sheet:Sheet;w:Workshop;prices:boolean}) {
     {!!s.warnings.length&&<p className="warning">식이 주의 · {s.warnings.join(', ')} 포함</p>}
     {booking?.note&&<p className="notice">{booking.note}</p>}
     <p>{menuText(w,activity.menus)}{batch&&' × '+batch.quantity+'개'}</p>
-    <Parts parts={s.parts} w={w}/>
+    <Parts parts={s.parts} rawParts={s.rawParts} w={w}/>
     {s.byMenu&&activity.menus.map((m,index)=>{
       const recipe=recipeFor(w,m)
       return <details key={m.recipeId}>
         <summary className="between">{recipe.name} · {m.scale}배{batch?' × '+batch.quantity+'개 총량':''}<ChevronDown size={18}/></summary>
-        <Parts parts={s.byMenu![index]} w={w}/>
+        <Parts parts={s.byMenu![index]} rawParts={s.rawByMenu?.[index]} w={w}/>
         {recipe.method&&<p className="muted small">{recipe.method}</p>}
       </details>
     })}
@@ -105,6 +113,26 @@ function Prep({state:{workshop:w,plan},go,session}:Props) {
   const prices=session.role!=='staff'
   const sheets=plan.sheets.filter(s=>view!=='all'&&w[view].some(x=>x.id===s.id))
   const needs=plan.needs.filter(n=>n.required>0)
+  const plannedBookings=new Set(w.bookings.filter(b=>b.status==='planned').map(b=>b.id))
+  const plannedBatches=new Set(w.batches.filter(b=>b.status==='planned').map(b=>b.id))
+  const netClass=new Map<string,number>()
+  const netProd=new Map<string,number>()
+  for(const s of plan.sheets) {
+    const target=plannedBookings.has(s.id)?netClass:plannedBatches.has(s.id)?netProd:null
+    if(!target) continue
+    for(const p of s.parts) target.set(p.ingredientId,(target.get(p.ingredientId)??0)+p.grams)
+  }
+  const rows=needs.map(n=>{
+    const ing=ingredient(w,n.ingredientId)
+    const clsNet=netClass.get(n.ingredientId)??0
+    const prodNet=netProd.get(n.ingredientId)??0
+    const totalNet=clsNet+prodNet
+    const diff=Math.abs(n.required-totalNet)>0.0001
+    const clsDiff=Math.abs(n.classes-clsNet)>0.0001
+    const prodDiff=Math.abs(n.production-prodNet)>0.0001
+    return {n,ing,clsNet,prodNet,totalNet,diff,clsDiff,prodDiff}
+  })
+  const anyDiff=rows.some(r=>r.diff)
   return <>
     <div className="between wrap">
       <div className="segments prep-tabs">
@@ -117,12 +145,14 @@ function Prep({state:{workshop:w,plan},go,session}:Props) {
     {view==='all'?<>
       <section className="card stack">
         <div className="between wrap"><h2>준비 재료 {needs.length}종</h2>{prices&&<b className="tabular">재료비 {won(plan.cost)}</b>}</div>
-        <p className="muted small">기간 내 예정된 수업과 판매용 생산을 합산했어요. 완료한 일정은 개별 계량표에서 볼 수 있어요.</p>
-        {needs.length?<div className="requirements">
+        <p className="muted small">기간 내 예정된 수업과 판매용 생산을 합산했어요. 완료한 일정은 개별 계량표에서 볼 수 있어요.{anyDiff?' 손질 손실률이 있는 재료는 순중량 아래에 원재료량을 함께 표시해요.':''}</p>
+        {rows.length?<div className="requirements">
           <div><span>재료</span><span>수업</span><span>생산</span><span>합계</span></div>
-          {needs.map(n=><div key={n.ingredientId}>
-            <b>{ingredient(w,n.ingredientId).name}</b>
-            <span>{n.classes?grams(n.classes):'–'}</span><span>{n.production?grams(n.production):'–'}</span><b>{grams(n.required)}</b>
+          {rows.map(({n,ing,clsNet,prodNet,totalNet,diff,clsDiff,prodDiff})=><div key={n.ingredientId}>
+            <span className="req-cell"><b>{ing.name}</b>{diff&&(ing.loss??0)>0&&<small className="raw-sub">손실률 {Number((ing.loss!*100).toFixed(2))}%</small>}</span>
+            <span className="req-cell"><span>{clsNet?grams(clsNet):'–'}</span>{clsDiff&&<small className="raw-sub">원 {rawGrams(n.classes)}</small>}</span>
+            <span className="req-cell"><span>{prodNet?grams(prodNet):'–'}</span>{prodDiff&&<small className="raw-sub">원 {rawGrams(n.production)}</small>}</span>
+            <span className="req-cell"><b className="req-total">{grams(totalNet)}</b>{diff&&<small className="raw-sub">원재료 {rawGrams(n.required)}</small>}</span>
           </div>)}
         </div>:<p className="empty">준비할 일정이 없어요.</p>}
       </section>

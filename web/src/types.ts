@@ -1,6 +1,6 @@
-export interface Ingredient { id: string; name: string; stock: number; safety: number; incoming: number; packGrams: number; packPrice: number; supplier: string; storage: string }
+export interface Ingredient { id: string; name: string; stock: number; safety: number; incoming: number; packGrams: number; packPrice: number; supplier: string; storage: string; loss?: number }
 export interface Part { ingredientId: string; grams: number }
-export interface Recipe { id: string; version: number; name: string; method: string; parts: Part[] }
+export interface Recipe { id: string; version: number; name: string; method: string; parts: Part[]; yield?: number }
 export interface Dog { id: string; owner: string; name: string; breed: string; weight: number; avoid: string[]; note: string }
 export interface Menu { recipeId: string; version: number; scale: number }
 export type Status = 'planned' | 'completed' | 'cancelled'
@@ -12,13 +12,13 @@ export interface Purchase {
   amount:number; decidedBy:string|null
 }
 export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[] }
-export interface Sheet { id: string; parts: Part[]; cost: number; warnings: string[]; byMenu?: Part[][] | null }
+export interface Sheet { id: string; parts: Part[]; cost: number; warnings: string[]; byMenu?: Part[][] | null; rawParts?: Part[]; rawByMenu?: Part[][] | null }
 export interface Need { ingredientId: string; classes: number; production: number; required: number; shortage: number; packs: number; amount: number }
 export interface Plan { sheets: Sheet[]; needs: Need[]; cost: number; amount: number }
 export interface State {
   revision:number; role:Session['role']; today:string
   workshop:Workshop; plan:Plan; reserved:Part[]; lowStock:string[]
-  recipeCosts:Record<string,number>; purchaseLimit:number
+  recipeCosts:Record<string,number>; recipeWeights?:Record<string,number>; purchaseLimit:number
   earlier:{from:string;count:number;shortages:Part[]} | null
 }
 export interface Session { role: 'owner' | 'staff' | 'admin'; name: string }
@@ -31,6 +31,7 @@ export interface Props {
   to: string
   setRange: (from: string, to?: string) => void
   go: (page: Page) => void
+  openConsult?: (bookingId: string) => void
   mutate: (path: string, body: object, success?: string) => Promise<boolean>
   busy: boolean
   toast: (text: string) => void
