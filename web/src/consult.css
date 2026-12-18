@@ -61,7 +61,7 @@
   padding: 10px 12px;
 }
 
-/* 900px 이상 2열 레이아웃 */
+/* 1024px 이상 넓은 2단 레이아웃 (왼쪽: 예약·강아지·주의·영양·계량 / 오른쪽: 큰 상담 기록·녹음) */
 .consult-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -76,13 +76,22 @@
   min-width: 0;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .consult-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    gap: 18px;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+    gap: 20px;
   }
   .consult-col {
     gap: 18px;
+  }
+  .consult-col-notes {
+    position: sticky;
+    top: 20px;
+  }
+  .consult-textarea {
+    min-height: 360px !important;
+    font-size: 16px;
+    line-height: 1.65;
   }
 }
 
@@ -930,4 +939,151 @@
     padding: 8px 6px;
     gap: 4px;
   }
+}
+
+/* v11 넓게 보기 토글 & 상담 녹음 */
+.consult-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.consult-wide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.consult-wide-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.consult-wide-btn.active {
+  border-color: var(--pine);
+  background: var(--mint);
+  color: var(--pine);
+}
+
+@media (max-width: 860px) {
+  .consult-wide-btn {
+    display: none;
+  }
+}
+
+.consult-rec-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.consult-rec-box.is-recording {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+.consult-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.consult-rec-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.consult-rec-status.live {
+  color: var(--clay);
+}
+
+@keyframes consultPulse {
+  0%, 100% { opacity: 1 }
+  50% { opacity: 0.25 }
+}
+
+.consult-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--clay);
+  animation: consultPulse 1.1s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.consult-rec-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.consult-rec-controls .btn {
+  min-height: 44px;
+}
+
+.consult-rec-consent {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.consult-rec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.consult-rec-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.consult-rec-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.consult-rec-item audio {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+}
+
+.consult-rec-file-input {
+  display: none !important;
 }

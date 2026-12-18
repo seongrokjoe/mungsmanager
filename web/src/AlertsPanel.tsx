@@ -26,7 +26,9 @@ export function AlertsPanel({
   title = '확인할 알림',
 }: AlertsPanelProps) {
   const [expanded, setExpanded] = useState(false)
-  const rawAlerts = (state as TasksState).alerts ?? []
+  const rawAlerts = ((state as TasksState).alerts ?? []).filter(
+    (a) => a.kind !== 'expiry',
+  )
   const alerts = useMemo(() => sortAlertsBySeverity(rawAlerts), [rawAlerts])
   const counts = useMemo(() => countAlertsBySeverity(alerts), [alerts])
 

@@ -1,0 +1,399 @@
+/* v11 캘린더 · 날짜 메모 (styles.css 디자인 토큰만 사용, 하드코딩 색상 금지) */
+.cal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cal-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-nav h2 {
+  min-width: 112px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+
+.cal-weekdays span {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 3px;
+  min-height: 98px;
+  padding: 6px;
+  text-align: left;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  overflow: hidden;
+  transition: background-color 0.12s ease;
+}
+
+.cal-cell:hover {
+  background: var(--surface-subtle);
+}
+
+.cal-cell.faint {
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.cal-cell.today {
+  background: var(--mint);
+}
+
+.cal-cell.selected {
+  background: var(--mint);
+  box-shadow: inset 0 0 0 2px var(--pine);
+}
+
+.cal-cell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.cal-day-num {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.cal-cell.faint .cal-day-num {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.cal-cell.today .cal-day-num,
+.cal-cell.selected .cal-day-num {
+  color: var(--pine);
+}
+
+.cal-pin-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--clay);
+  flex-shrink: 0;
+}
+
+.cal-pin-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 데스크톱: 칸당 최대 3줄 + '+N' */
+.cal-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cal-line {
+  display: block;
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 2px 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-line.booking {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.cal-line.production {
+  background: var(--peach);
+  color: var(--warn);
+  border: 1px solid var(--warn-line);
+  font-weight: 600;
+}
+
+.cal-line.note {
+  background: var(--danger-soft);
+  color: var(--clay);
+  border: 1px solid var(--danger-line);
+  font-weight: 600;
+}
+
+.cal-more {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 모바일 요약 (기본 숨김, 720px 이하에서 표시) */
+.cal-mobile-summary {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cal-mobile-name {
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-mobile-dots {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.cal-dot.booking {
+  background: var(--pine);
+}
+
+.cal-dot.production {
+  background: var(--warn);
+}
+
+.cal-dot.note {
+  background: var(--clay);
+}
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (max-width: 720px) {
+  .cal-card {
+    padding: 12px 8px;
+  }
+  .cal-cell {
+    min-height: 58px;
+    padding: 4px 3px;
+  }
+  .cal-lines {
+    display: none;
+  }
+  .cal-mobile-summary {
+    display: flex;
+  }
+  .cal-pin-mark span {
+    display: none;
+  }
+}
+
+/* 선택 날짜 메모 섹션 */
+.cal-notes-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.cal-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cal-notes-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cal-notes-title svg {
+  color: var(--clay);
+}
+
+.cal-note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-note-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.cal-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cal-note-text {
+  font-size: 14px;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cal-note-meta {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-note-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cal-note-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.cal-note-form input {
+  flex: 1 1 220px;
+  min-height: 44px;
+}
+
+.cal-note-form .btn {
+  min-height: 44px;
+}
+
+.cal-run-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  width: 100%;
+  text-align: left;
+  min-height: 54px;
+  border-top: 1px solid var(--line);
+}
+
+.cal-run-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.cal-run-row .slot {
+  min-width: 60px;
+  text-align: center;
+  color: var(--warn);
+  background: var(--peach);
+  border: 1px solid var(--warn-line);
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.cal-run-row strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+  display: block;
+}
+
+.cal-run-row small {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-run-row > svg {
+  color: var(--muted);
+  width: 17px;
+  height: 17px;
+}

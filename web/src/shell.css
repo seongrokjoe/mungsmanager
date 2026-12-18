@@ -1,0 +1,76 @@
+/* v11 셸 레이아웃 보조 (styles.css 디자인 토큰만 사용, 하드코딩 색상 금지) */
+
+/* 사이드바 하단: 수업 진행 강조 버튼 + 프로필 영역 */
+.aside-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.aside-footer .profile {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.aside-consult-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: var(--pine);
+  color: var(--surface);
+  border: 1px solid var(--pine);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  box-shadow: var(--shadow);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.aside-consult-btn:hover {
+  background: var(--pine-hover);
+  border-color: var(--pine-hover);
+}
+
+.aside-consult-btn.active {
+  background: var(--pine-hover);
+  border-color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.aside-consult-btn .aside-consult-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aside-consult-btn svg {
+  width: 19px;
+  height: 19px;
+  color: var(--surface);
+}
+
+/* 수업 진행 '넓게 보기' 토글 시 사이드바 접기 */
+@media (min-width: 861px) {
+  body.consult-wide .workspace {
+    padding-left: 0;
+  }
+
+  body.consult-wide .workspace > aside {
+    display: none;
+  }
+
+  body.consult-wide .workspace > .main {
+    max-width: 1640px;
+    padding-left: clamp(20px, 3vw, 40px);
+    padding-right: clamp(20px, 3vw, 40px);
+  }
+}

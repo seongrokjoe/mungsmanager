@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import {
   ArrowRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ClipboardList,
-  CookingPot, NotebookPen, Package, PencilLine, Plus, ShoppingBasket, Trash2
+  CookingPot, NotebookPen, Package, PencilLine, Pin, Plus, ShoppingBasket, Trash2
 } from 'lucide-react'
-import type { Booking, Menu, Props, Workshop } from './types'
+import type { Booking, DayNote, Menu, ProductionRun, Props, Workshop } from './types'
 import { Modal, Period, add, dayNames, grams, monthStart, shortDate, weekStart, won } from './ui'
 import { AlertsPanel } from './AlertsPanel'
 import { InstallBanner } from './Install'
 import { classifyDogConflicts, classifySheetWarnings } from './dogProfileMath'
 import type { TasksState } from './tasksTypes'
+import './calendar.css'
 
 const sorted=(w:Workshop,from:string,to:string) => w.bookings.filter(b=>b.date>=from&&b.date<=to)
   .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
@@ -17,17 +18,46 @@ export const menuText=(w:Workshop,menus:Menu[])=>menus.map(m=>recipeFor(w,m).nam
 export const statusText={planned:'예정',completed:'완료',cancelled:'취소'}
 type ScheduleProps = Props & { addBooking:()=>void }
 
+function runsOnDay(w: Workshop, day: string, includeCancelled = false): ProductionRun[] {
+  return (w.productionRuns ?? []).filter(
+    (r) =>
+      r.startDate <= day &&
+      r.endDate >= day &&
+      (includeCancelled || r.status !== 'cancelled'),
+  )
+}
+
+function dayNotesOnDay(w: Workshop, day: string): DayNote[] {
+  return (w.dayNotes ?? []).filter((n) => n.date === day)
+}
+
+function formatRunPeriod(r: ProductionRun): string {
+  const s = r.startDate.slice(5).replace('-', '.')
+  const e = r.endDate.slice(5).replace('-', '.')
+  return r.startDate === r.endDate ? s : `${s}~${e}`
+}
+
+function formatNoteTime(iso: string): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
+  return m ? `${m[2]}.${m[3]} ${m[4]}:${m[5]}` : iso
+}
+
 export function Dashboard(props:ScheduleProps) {
   const {state:{workshop:w,today,plan},go,addBooking}=props
   const [detail,show] = useState<Booking>()
   const bookings=sorted(w,today,today).filter(b=>b.status!=='cancelled')
+  const todayRuns=runsOnDay(w,today)
   const batches=w.batches.filter(b=>b.date===today&&b.status!=='cancelled')
+  const plannedProductionCount=
+    todayRuns.filter(r=>r.status==='planned').length +
+    batches.filter(b=>b.status==='planned').length
   const shortage=plan.needs.filter(n=>n.shortage>0)
   const count=bookings.filter(b=>b.status==='planned').length
   const warn=plan.sheets.filter(s=>s.warnings.length&&bookings.some(b=>b.id===s.id&&b.status==='planned'))
+  const visibleAlertCount=((props.state as TasksState).alerts ?? []).filter(a=>a.kind!=='expiry').length
   const items=[
     ['bookings',ClipboardList,'수업 예정',count,'팀'],
-    ['production',Package,'생산 예정',batches.filter(b=>b.status==='planned').length,'건'],
+    ['production',Package,'생산 예정',plannedProductionCount,'건'],
     ['shopping',ShoppingBasket,'구매 필요',shortage.length,'종'],
   ] as const
   return <div className="stack dashboard">
@@ -52,7 +82,7 @@ export function Dashboard(props:ScheduleProps) {
           </div>
         </button>)}
     </div>
-    {((props.state as TasksState).alerts?.length ?? 0)>0&&<AlertsPanel state={props.state} go={go} openConsult={props.openConsult} compact/>}
+    {visibleAlertCount>0&&<AlertsPanel state={props.state} go={go} openConsult={props.openConsult} compact/>}
     <div className="overview">
       <section className="card stack">
         <div className="between"><h2>오늘의 일정</h2><button className="text-btn" onClick={()=>go('calendar')}>캘린더<ChevronRight/></button></div>
@@ -63,11 +93,16 @@ export function Dashboard(props:ScheduleProps) {
               aria-label={(w.dogs.find(d=>d.id===b.dogId)?.name??'')+' 수업 진행 열기'}
               onClick={()=>props.openConsult?.(b.id)}><NotebookPen size={15}/>수업 진행</button>}
           </div>)}
+          {todayRuns.map(r=><button key={r.id} className="cal-run-row" onClick={()=>go('production')}>
+            <span className="slot">생산</span>
+            <span><strong>{r.name}</strong><small>{formatRunPeriod(r)} · {r.items.length}품목 · {statusText[r.status]}</small></span>
+            <ChevronRight/>
+          </button>)}
           {batches.map(b=><button key={b.id} className="booking-row" onClick={()=>go('production')}>
             <span className="slot batch">생산</span>
             <span><strong>{b.name}</strong><small>{b.quantity}개 · {statusText[b.status]}</small></span><ChevronRight/>
           </button>)}
-          {!bookings.length&&!batches.length&&<p className="empty">오늘 등록된 일정이 없어요.</p>}
+          {!bookings.length&&!todayRuns.length&&!batches.length&&<p className="empty">오늘 등록된 일정이 없어요.</p>}
         </div>
         <button className="btn block mobile-add" onClick={addBooking}><Plus size={18}/>예약 등록</button>
       </section>
@@ -98,34 +133,250 @@ export function Dashboard(props:ScheduleProps) {
   </div>
 }
 
+interface CalLine {
+  kind: 'booking' | 'production' | 'note'
+  text: string
+  shortText: string
+}
+
 function Calendar({state:{workshop:w,today},from,setRange}:Props) {
   const first=monthStart(from)
   const start=weekStart(first)
   const last=weekStart(add(monthStart(from,1),-1))
   const days=Array.from({length:42},(_,n)=>add(start,n)).filter(day=>day<=add(last,6))
-  return <section className="card calendar">
-    <div className="between">
-      <div className="row">
-        <button className="icon-btn" aria-label="이전 달" onClick={()=>setRange(monthStart(from,-1))}><ChevronLeft/></button>
+  const dogById=new Map(w.dogs.map(d=>[d.id,d]))
+
+  return <section className="cal-card">
+    <div className="cal-head">
+      <div className="cal-nav">
+        <button type="button" className="icon-btn" aria-label="이전 달" onClick={()=>setRange(monthStart(from,-1))}><ChevronLeft/></button>
         <h2>{from.slice(0,4)}년 {Number(from.slice(5,7))}월</h2>
-        <button className="icon-btn" aria-label="다음 달" onClick={()=>setRange(monthStart(from,1))}><ChevronRight/></button>
+        <button type="button" className="icon-btn" aria-label="다음 달" onClick={()=>setRange(monthStart(from,1))}><ChevronRight/></button>
       </div>
-      <button className="btn small" onClick={()=>setRange(today)}>오늘</button>
+      <button type="button" className="btn small" onClick={()=>setRange(today)}>오늘</button>
     </div>
-    <div className="month">
+
+    <div className="cal-weekdays">
       {[...dayNames.slice(1),dayNames[0]].map(name=><span key={name}>{name}</span>)}
+    </div>
+
+    <div className="cal-grid">
       {days.map(day=>{
-        const lessons=w.bookings.filter(b=>b.date===day&&b.status!=='cancelled').length
-        const production=w.batches.filter(b=>b.date===day&&b.status!=='cancelled').length
-        return <button key={day} className={day===from?'selected':day===today?'today':day.slice(5,7)!==from.slice(5,7)?'faint':''}
-          aria-label={shortDate(day)+' 수업 '+lessons+'건 생산 '+production+'건'} onClick={()=>setRange(day)}>
-          {Number(day.slice(-2))}
-          <span>{lessons>0&&<i/>}{production>0&&<i className="production"/>}</span>
+        const dayBookings=w.bookings
+          .filter(b=>b.date===day&&b.status!=='cancelled')
+          .sort((a,b)=>a.time.localeCompare(b.time))
+        const dayRuns=runsOnDay(w,day)
+        const dayBatches=w.batches.filter(b=>b.date===day&&b.status!=='cancelled')
+        const notes=dayNotesOnDay(w,day)
+
+        const entries: CalLine[] = [
+          ...dayBookings.map(b=>{
+            const dog=dogById.get(b.dogId)
+            const dogName=dog?.name??b.dogId
+            const ownerName=dog?.owner?`${dog.owner}님`:''
+            return {
+              kind: 'booking' as const,
+              text: `${b.time} · ${dogName}${ownerName?' · '+ownerName:''}`,
+              shortText: dogName,
+            }
+          }),
+          ...dayRuns.map(r=>({
+            kind: 'production' as const,
+            text: `생산 · ${r.name}`,
+            shortText: `생산`,
+          })),
+          ...dayBatches.map(b=>({
+            kind: 'production' as const,
+            text: `생산 · ${b.name}`,
+            shortText: `생산`,
+          })),
+          ...notes.map(n=>({
+            kind: 'note' as const,
+            text: n.text,
+            shortText: '메모',
+          })),
+        ]
+
+        const visible = entries.slice(0, 3)
+        const extra = Math.max(0, entries.length - 3)
+        const prodCount = dayRuns.length + dayBatches.length
+        const cls = [
+          'cal-cell',
+          day===from ? 'selected' : day===today ? 'today' : '',
+          day.slice(5,7)!==from.slice(5,7) ? 'faint' : '',
+        ].filter(Boolean).join(' ')
+
+        return <button
+          key={day}
+          type="button"
+          className={cls}
+          aria-label={`${shortDate(day)} 수업 ${dayBookings.length}건 생산 ${prodCount}건 메모 ${notes.length}건`}
+          onClick={()=>setRange(day)}
+        >
+          <div className="cal-cell-top">
+            <span className="cal-day-num">{Number(day.slice(-2))}</span>
+            {notes.length>0 && (
+              <span className="cal-pin-mark" aria-label={`날짜 메모 ${notes.length}건`}>
+                <Pin/>
+                <span>{notes.length}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="cal-lines">
+            {visible.map((e,idx)=>(
+              <span key={idx} className={`cal-line ${e.kind}`} title={e.text}>
+                {e.text}
+              </span>
+            ))}
+            {extra>0 && <span className="cal-more">+{extra}</span>}
+          </div>
+
+          <div className="cal-mobile-summary">
+            {dayBookings[0] && (
+              <span className="cal-mobile-name">
+                {dogById.get(dayBookings[0].dogId)?.name ?? dayBookings[0].dogId}
+              </span>
+            )}
+            {(dayBookings.length>0 || prodCount>0 || notes.length>0) && (
+              <span className="cal-mobile-dots">
+                {dayBookings.length>0 && <><i className="cal-dot booking"/>{dayBookings.length}</>}
+                {prodCount>0 && <><i className="cal-dot production"/>{prodCount}</>}
+                {notes.length>0 && <><i className="cal-dot note"/>{notes.length}</>}
+              </span>
+            )}
+          </div>
         </button>
       })}
     </div>
-    <div className="calendar-key row"><i/>수업<i className="production"/>생산</div>
+
+    <div className="cal-legend">
+      <span className="cal-legend-item"><i className="cal-dot booking"/>수업</span>
+      <span className="cal-legend-item"><i className="cal-dot production"/>생산 기간</span>
+      <span className="cal-legend-item"><i className="cal-dot note"/>날짜 메모</span>
+    </div>
   </section>
+}
+
+function DayNotesSection({state,from,mutate,busy}: Props) {
+  const notes = dayNotesOnDay(state.workshop, from)
+  const [text, setText] = useState('')
+  const [editing, setEditing] = useState<DayNote | null>(null)
+  const [editText, setEditText] = useState('')
+
+  async function addNote(e: FormEvent) {
+    e.preventDefault()
+    const trimmed = text.trim()
+    if (!trimmed) return
+    const ok = await mutate(
+      '/api/daynotes',
+      { note: { id: '', date: from, text: trimmed } },
+      '날짜 메모를 저장했어요.',
+    )
+    if (ok) setText('')
+  }
+
+  async function saveEdit(e: FormEvent) {
+    e.preventDefault()
+    if (!editing) return
+    const trimmed = editText.trim()
+    if (!trimmed) return
+    const ok = await mutate(
+      '/api/daynotes',
+      { note: { id: editing.id, date: editing.date, text: trimmed } },
+      '날짜 메모를 수정했어요.',
+    )
+    if (ok) {
+      setEditing(null)
+      setEditText('')
+    }
+  }
+
+  async function removeNote(note: DayNote) {
+    await mutate(
+      '/api/daynotes/' + encodeURIComponent(note.id) + '/delete',
+      {},
+      '날짜 메모를 삭제했어요.',
+    )
+  }
+
+  return <div className="cal-notes-section">
+    <div className="cal-notes-head">
+      <h3 className="cal-notes-title">
+        <Pin size={16}/>
+        날짜 메모
+        <span className="small muted num">{notes.length} / 20</span>
+      </h3>
+    </div>
+
+    {notes.length > 0 ? (
+      <div className="cal-note-list">
+        {notes.map((n) => (
+          <div key={n.id} className="cal-note-item">
+            {editing?.id === n.id ? (
+              <form className="cal-note-form" style={{ width: '100%' }} onSubmit={saveEdit}>
+                <input
+                  type="text"
+                  required
+                  maxLength={200}
+                  aria-label="날짜 메모 수정"
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                />
+                <button type="submit" className="btn small primary" disabled={busy}>저장</button>
+                <button type="button" className="btn small" onClick={() => setEditing(null)}>취소</button>
+              </form>
+            ) : (
+              <>
+                <div className="cal-note-body">
+                  <span className="cal-note-text">{n.text}</span>
+                  <span className="cal-note-meta">{n.actor} · {formatNoteTime(n.updatedAt)}</span>
+                </div>
+                <div className="cal-note-actions">
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="메모 수정"
+                    disabled={busy}
+                    onClick={() => { setEditing(n); setEditText(n.text) }}
+                  >
+                    <PencilLine size={16}/>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="메모 삭제"
+                    disabled={busy}
+                    onClick={() => void removeNote(n)}
+                  >
+                    <Trash2 size={16}/>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="small muted">이 날짜에 등록된 메모가 없어요. 휴무·발주 마감·특이 일정 등을 남겨 보세요.</p>
+    )}
+
+    {notes.length < 20 && (
+      <form className="cal-note-form" onSubmit={addNote}>
+        <input
+          type="text"
+          maxLength={200}
+          placeholder="중요한 날짜 메모 입력 (최대 200자)"
+          aria-label="새 날짜 메모 입력"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="submit" className="btn primary" disabled={busy || !text.trim()}>
+          <Plus size={16}/>메모 추가
+        </button>
+      </form>
+    )}
+  </div>
 }
 
 export function Schedule(props:ScheduleProps) {
@@ -133,6 +384,7 @@ export function Schedule(props:ScheduleProps) {
   const [detail,show]=useState<Booking>()
   const calendar=page==='calendar'
   const bookings=sorted(w,from,calendar?from:to)
+  const dayRuns=calendar?runsOnDay(w,from,true):[]
   const batches=calendar?w.batches.filter(b=>b.date===from):[]
   return <div className="stack">
     {calendar?<Calendar {...props}/>:<Period {...props} today={today}/>}
@@ -140,12 +392,18 @@ export function Schedule(props:ScheduleProps) {
       <div className="between"><h2>{calendar?shortDate(from):'예약 목록'}</h2><button onClick={addBooking} className="text-btn mobile-add"><Plus/>예약 등록</button></div>
       <div>
         {bookings.map(b=><BookingRow {...props} key={b.id} booking={b} open={()=>show(b)} showDate={!calendar&&from!==to}/>)}
+        {dayRuns.map(r=><button key={r.id} className="cal-run-row" onClick={()=>go('production')}>
+          <span className="slot">생산</span>
+          <span><strong>{r.name}</strong><small>{formatRunPeriod(r)} · {r.items.length}품목 · {statusText[r.status]}</small></span>
+          <ChevronRight/>
+        </button>)}
         {batches.map(b=><button key={b.id} className="booking-row" onClick={()=>go('production')}>
           <span className="slot batch">생산</span>
           <span><strong>{b.name}</strong><small>{b.quantity}개 · {statusText[b.status]}</small></span><ChevronRight/>
         </button>)}
-        {!bookings.length&&!batches.length&&<p className="empty">등록된 {calendar?'일정':'예약'}이 없어요.</p>}
+        {!bookings.length&&!dayRuns.length&&!batches.length&&<p className="empty">등록된 {calendar?'일정':'예약'}이 없어요.</p>}
       </div>
+      {calendar&&<DayNotesSection {...props}/>}
       <button className="btn block" onClick={()=>{go('prep');if(calendar)props.setRange(from)}}><CookingPot size={18}/>준비표 보기</button>
     </section>
     {detail&&<BookingDetails {...props} booking={detail} close={()=>show(undefined)}/>}
@@ -217,6 +475,7 @@ function BookingDetails(props:Editing) {
 
 export function BookingEditor(props:Editing) {
   const {state:{workshop:w},session,booking:b,close,mutate,busy,from,go,setRange}=props
+  const [date,setDate]=useState(b?.date??from)
   const [dogId,selectDog]=useState(b?.dogId??w.dogs[0]?.id??'')
   const newest=w.recipes.filter(r=>!w.recipes.some(other=>r.id===other.id&&other.version>r.version))
   type Draft = Menu & { input?:string }
@@ -226,6 +485,7 @@ export function BookingEditor(props:Editing) {
   const conflicts=classifyDogConflicts(dog,usedIngIds,w.ingredients)
   const dogAllergies=w.ingredients.filter(i=>dog?.allergies?.includes(i.id))
   const dogAvoids=w.ingredients.filter(i=>dog?.avoid.includes(i.id)&&!dog?.allergies?.includes(i.id))
+  const overlappingRuns=runsOnDay(w,date).filter(r=>r.status==='planned')
   const update=(index:number,patch:Partial<Draft>)=>setMenus(menus.map((m,n)=>index===n?{...m,...patch}:m))
   async function save(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -243,9 +503,14 @@ export function BookingEditor(props:Editing) {
     {!w.dogs.length||!newest.length?<button className="btn block" onClick={()=>go(!w.dogs.length?'dogs':'recipes')}>{!w.dogs.length?'강아지':'레시피'} 먼저 등록하기</button>:
     <form className="stack" onSubmit={save}>
       <div className="form-pair">
-        <label className="field">수업 날짜<input required type="date" name="date" defaultValue={b?.date??from}/></label>
+        <label className="field">수업 날짜<input required type="date" name="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
         <label className="field">시간<input required type="time" name="time" defaultValue={b?.time??'11:00'}/></label>
       </div>
+      {overlappingRuns.length>0&&(
+        <p className="caution" role="status">
+          생산 기간이에요 · {overlappingRuns.map(r=>`${r.name} (${formatRunPeriod(r)})`).join(', ')} 일정과 겹쳐요. 예약 등록은 그대로 진행할 수 있어요.
+        </p>
+      )}
       <label className="field">강아지 · 보호자<select value={dogId} onChange={e=>selectDog(e.target.value)}>{w.dogs.map(d=><option key={d.id} value={d.id}>{d.name} · {d.owner}님 ({d.weight}kg)</option>)}</select></label>
       {dogAllergies.length>0&&<p className="small muted">알레르기 · {dogAllergies.map(i=>i.name).join(', ')}</p>}
       {dogAvoids.length>0&&<p className="small muted">주의 재료 · {dogAvoids.map(i=>i.name).join(', ')}</p>}
