@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,6 +7,9 @@ import {
   ClipboardList,
   Dog as DogIcon,
   History,
+  Maximize2,
+  Mic,
+  Minimize2,
   Minus,
   NotebookPen,
   Plus,
@@ -14,9 +17,28 @@ import {
   Save,
   Scale,
   Sparkles,
+  Square,
+  Trash2,
+  Upload,
   Utensils,
 } from 'lucide-react'
 import { grams, shortDate, won } from './ui'
+import type { Recording } from './types'
+import {
+  CHUNK_INTERVAL_MS,
+  SequentialChunkUploader,
+  checkMicrophoneSupport,
+  createRecordingSession,
+  deleteRecordingFile,
+  describeMicError,
+  finishRecordingSession,
+  formatBytes,
+  formatDuration,
+  listRecordings,
+  pickSupportedAudioMime,
+  uploadRecordingFile,
+  type ChunkQueueStatus,
+} from './recording'
 import {
   MAX_NOTE_LENGTH,
   QUICK_SCALES,
@@ -88,8 +110,414 @@ function formatUpdatedAt(iso: string): string {
   return `${Number(match[2])}월 ${Number(match[3])}일 ${match[4]}:${match[5]}`
 }
 
+function ConsultRecordingBox({
+  bookingId,
+  revision,
+  disabled,
+  role,
+  toast,
+  onRecordingActiveChange,
+}: {
+  bookingId: string
+  revision: number
+  disabled: boolean
+  role: ConsultProps['session']['role']
+  toast: ConsultProps['toast']
+  onRecordingActiveChange: (active: boolean) => void
+}) {
+  const canDelete = role !== 'staff'
+  const [recordings, setRecordings] = useState<Recording[]>([])
+  const [listLoading, setListLoading] = useState(false)
+  const [listError, setListError] = useState('')
+  const [isRecording, setIsRecording] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const [uploadingFile, setUploadingFile] = useState(false)
+  const [elapsedSec, setElapsedSec] = useState(0)
+  const [micError, setMicError] = useState('')
+  const [queueStatus, setQueueStatus] = useState<ChunkQueueStatus>({
+    pending: 0,
+    uploaded: 0,
+    lastError: '',
+  })
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const uploaderRef = useRef<SequentialChunkUploader | null>(null)
+  const activeIdRef = useRef<string | null>(null)
+  const startedAtRef = useRef<number>(0)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const micSupport = useMemo(() => checkMicrophoneSupport(), [])
+
+  async function refreshList(signal?: AbortSignal) {
+    setListLoading(true)
+    setListError('')
+    try {
+      const items = await listRecordings(bookingId, signal)
+      setRecordings(items)
+    } catch (err) {
+      if (signal?.aborted) return
+      setRecordings([])
+      setListError(
+        err instanceof Error
+          ? err.message
+          : '녹음 목록을 불러오지 못했어요. 서버 업데이트 후 사용할 수 있어요.',
+      )
+    } finally {
+      if (!signal?.aborted) setListLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setConfirmDeleteId(null)
+    void refreshList(controller.signal)
+    return () => controller.abort()
+  }, [bookingId])
+
+  useEffect(() => {
+    onRecordingActiveChange(isRecording)
+  }, [isRecording, onRecordingActiveChange])
+
+  useEffect(() => {
+    if (!isRecording) return
+    const timer = window.setInterval(() => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)))
+    }, 1000)
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+    }
+  }, [isRecording])
+
+  useEffect(() => {
+    return () => {
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        try {
+          recorderRef.current.stop()
+        } catch {
+          // ignore
+        }
+      }
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      onRecordingActiveChange(false)
+    }
+  }, [onRecordingActiveChange])
+
+  async function startRecording() {
+    if (disabled || isRecording || starting) return
+    setMicError('')
+    if (!micSupport.ok) {
+      setMicError(micSupport.reason)
+      return
+    }
+    setStarting(true)
+    let stream: MediaStream | null = null
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch (err) {
+      setMicError(describeMicError(err))
+      setStarting(false)
+      return
+    }
+
+    try {
+      const { mimeType, contentType } = pickSupportedAudioMime()
+      const recId = await createRecordingSession(bookingId, contentType, role)
+      const uploader = new SequentialChunkUploader(recId, contentType, role, setQueueStatus)
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream)
+
+      streamRef.current = stream
+      recorderRef.current = recorder
+      uploaderRef.current = uploader
+      activeIdRef.current = recId
+      startedAtRef.current = Date.now()
+      setElapsedSec(0)
+      setQueueStatus({ pending: 0, uploaded: 0, lastError: '' })
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          uploader.enqueue(ev.data)
+        }
+      }
+
+      recorder.start(CHUNK_INTERVAL_MS)
+      setIsRecording(true)
+    } catch (err) {
+      stream.getTracks().forEach((t) => t.stop())
+      setMicError(
+        err instanceof Error
+          ? err.message
+          : '녹음 세션을 시작하지 못했어요. 아래 ‘녹음 파일 올리기’를 이용해 주세요.',
+      )
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  async function stopRecording() {
+    if (!isRecording || stopping) return
+    setStopping(true)
+    const recorder = recorderRef.current
+    const stream = streamRef.current
+    const uploader = uploaderRef.current
+    const recId = activeIdRef.current
+    const duration = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+
+    try {
+      if (recorder && recorder.state !== 'inactive') {
+        await new Promise<void>((resolve) => {
+          const done = () => resolve()
+          recorder.addEventListener('stop', done, { once: true })
+          recorder.stop()
+        })
+      }
+      stream?.getTracks().forEach((t) => t.stop())
+      setIsRecording(false)
+
+      if (uploader && recId) {
+        const allSent = await uploader.drain(3)
+        if (!allSent) {
+          setMicError(
+            '일부 녹음 조각 전송에 실패했어요. 네트워크 확인 후 ‘미전송 조각 재시도’를 눌러 주세요.',
+          )
+          return
+        }
+        await finishRecordingSession(recId, duration, role)
+        activeIdRef.current = null
+        uploaderRef.current = null
+        toast('상담 녹음을 저장했어요.')
+        await refreshList()
+      }
+    } catch (err) {
+      setMicError(err instanceof Error ? err.message : '녹음 저장을 완료하지 못했어요.')
+    } finally {
+      setStopping(false)
+    }
+  }
+
+  async function retryPendingChunks() {
+    const uploader = uploaderRef.current
+    const recId = activeIdRef.current
+    if (!uploader || !recId) return
+    setStopping(true)
+    setMicError('')
+    try {
+      const ok = await uploader.drain(3)
+      if (!ok) {
+        setMicError('녹음 조각 재전송에 실패했어요. 잠시 후 다시 시도해 주세요.')
+        return
+      }
+      if (!isRecording) {
+        const duration = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+        await finishRecordingSession(recId, duration, role)
+        activeIdRef.current = null
+        uploaderRef.current = null
+        toast('미전송 녹음을 모두 저장했어요.')
+        await refreshList()
+      }
+    } catch (err) {
+      setMicError(err instanceof Error ? err.message : '재전송에 실패했어요.')
+    } finally {
+      setStopping(false)
+    }
+  }
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploadingFile(true)
+    setMicError('')
+    try {
+      await uploadRecordingFile(bookingId, file, role)
+      toast('녹음 파일을 올렸어요.')
+      await refreshList()
+    } catch (err) {
+      setMicError(err instanceof Error ? err.message : '녹음 파일을 올리지 못했어요.')
+    } finally {
+      setUploadingFile(false)
+    }
+  }
+
+  async function deleteRecording(id: string) {
+    setMicError('')
+    try {
+      await deleteRecordingFile(id, revision, role)
+      setConfirmDeleteId(null)
+      toast('녹음 파일을 삭제했어요.')
+      await refreshList()
+    } catch (err) {
+      setMicError(err instanceof Error ? err.message : '녹음 파일을 삭제하지 못했어요.')
+    }
+  }
+
+  const hasPendingAfterStop = !isRecording && queueStatus.pending > 0 && activeIdRef.current !== null
+
+  return (
+    <div className={`consult-rec-box${isRecording ? ' is-recording' : ''}`}>
+      <div className="consult-rec-top">
+        <span className={`consult-rec-status${isRecording ? ' live' : ''}`}>
+          {isRecording ? (
+            <>
+              <span className="consult-rec-dot" aria-hidden="true" />
+              녹음 중 · {formatDuration(elapsedSec)}
+            </>
+          ) : (
+            <>
+              <Mic size={16} />
+              상담 녹음
+            </>
+          )}
+        </span>
+        {(isRecording || queueStatus.pending > 0) && (
+          <span className="small muted num">
+            전송 완료 {queueStatus.uploaded}조각
+            {queueStatus.pending > 0 ? ` · 대기 ${queueStatus.pending}조각` : ''}
+          </span>
+        )}
+      </div>
+
+      <p className="consult-rec-consent">
+        녹음 전 보호자 동의를 받아 주세요. 녹음 중에는 10초마다 조각을 자동 저장하며 페이지를 떠나면 경고가 표시돼요.
+      </p>
+
+      <div className="consult-rec-controls">
+        {!isRecording ? (
+          <button
+            type="button"
+            className="btn small"
+            disabled={disabled || starting || stopping || uploadingFile}
+            onClick={() => void startRecording()}
+          >
+            <Mic size={16} />
+            {starting ? '마이크 연결 중…' : '마이크 켜기'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn small danger"
+            disabled={stopping}
+            onClick={() => void stopRecording()}
+          >
+            <Square size={15} />
+            {stopping ? '저장 중…' : '녹음 중지'}
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="btn small"
+          disabled={disabled || isRecording || uploadingFile}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload size={15} />
+          {uploadingFile ? '파일 올리는 중…' : '녹음 파일 올리기'}
+        </button>
+
+        {hasPendingAfterStop && (
+          <button
+            type="button"
+            className="btn small primary"
+            disabled={stopping}
+            onClick={() => void retryPendingChunks()}
+          >
+            미전송 조각 재시도 ({queueStatus.pending})
+          </button>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="consult-rec-file-input"
+          aria-label="녹음 파일 선택"
+          accept="audio/webm,audio/ogg,audio/mp4,audio/mpeg,audio/wav,.webm,.ogg,.m4a,.mp4,.mp3,.wav"
+          onChange={(e) => void handleFileSelect(e)}
+        />
+      </div>
+
+      {!micSupport.ok && !micError && (
+        <p className="small muted">{micSupport.reason}</p>
+      )}
+
+      {(micError || queueStatus.lastError) && (
+        <div className="consult-alert" role="alert">
+          <AlertTriangle size={17} />
+          <div>{micError || queueStatus.lastError}</div>
+        </div>
+      )}
+
+      {listLoading ? (
+        <p className="small muted">녹음 목록을 불러오는 중…</p>
+      ) : listError ? (
+        <p className="small muted">{listError}</p>
+      ) : recordings.length > 0 ? (
+        <div className="consult-rec-list" aria-label="저장된 상담 녹음 목록">
+          {recordings.map((rec) => (
+            <div key={rec.id} className="consult-rec-item">
+              <div className="consult-rec-item-head num">
+                <span>
+                  <strong>{formatUpdatedAt(rec.createdAt)}</strong> ·{' '}
+                  {formatDuration(rec.durationSeconds)} · {formatBytes(rec.bytes)} · {rec.actor}
+                </span>
+                <div className="row" style={{ gap: '6px' }}>
+                  <span className="consult-status-pill">
+                    {rec.status === 'done' ? '저장됨' : '녹음 중'}
+                  </span>
+                  {canDelete &&
+                    (confirmDeleteId === rec.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn small danger"
+                          onClick={() => void deleteRecording(rec.id)}
+                        >
+                          삭제 확인
+                        </button>
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          취소
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="녹음 삭제"
+                        onClick={() => setConfirmDeleteId(rec.id)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    ))}
+                </div>
+              </div>
+              <audio
+                controls
+                preload="metadata"
+                src={`/api/recordings/${encodeURIComponent(rec.id)}/file`}
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function Consult(props: ConsultProps) {
-  const { state, session, mutate, busy, go, bookingId: propBookingId } = props
+  const { state, session, mutate, busy, go, toast, bookingId: propBookingId } = props
   const workshop = state.workshop as ConsultWorkshop
   const { today } = state
 
@@ -148,6 +576,15 @@ export default function Consult(props: ConsultProps) {
     bookingId: string
     afterRevision: number
   } | null>(null)
+  const [wideMode, setWideMode] = useState(false)
+  const [recordingActive, setRecordingActive] = useState(false)
+
+  useEffect(() => {
+    document.body.classList.toggle('consult-wide', wideMode)
+    return () => {
+      document.body.classList.remove('consult-wide')
+    }
+  }, [wideMode])
 
   const activeBookingId = booking?.id ?? ''
   const menusSignature = booking
@@ -476,16 +913,35 @@ export default function Consult(props: ConsultProps) {
             <CalendarDays size={16} />
             수업 진행 · 상담 예약 선택
           </span>
-          <span className="small muted num">
-            오늘 {shortDate(today)} · 예정 {todayPlanned.length}팀
-          </span>
+          <div className="consult-bar-right">
+            <span className="small muted num">
+              오늘 {shortDate(today)} · 예정 {todayPlanned.length}팀
+            </span>
+            <button
+              type="button"
+              className={`consult-wide-btn${wideMode ? ' active' : ''}`}
+              aria-pressed={wideMode}
+              onClick={() => setWideMode((v) => !v)}
+            >
+              {wideMode ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              {wideMode ? '기본 폭으로' : '넓게 보기'}
+            </button>
+          </div>
         </div>
         <div className="consult-select-row">
           <select
             aria-label="상담할 예약 선택"
             className="consult-select"
             value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
+            onChange={(e) => {
+              if (
+                recordingActive &&
+                !window.confirm('녹음이 진행 중이에요. 다른 예약으로 이동하면 녹음이 중단됩니다. 이동할까요?')
+              ) {
+                return
+              }
+              setSelectedId(e.target.value)
+            }}
           >
             {!selectedId && <option value="">오늘 예정 수업 없음 — 다른 예약 선택</option>}
             {booking && !bookingInPlanned && (
@@ -588,9 +1044,9 @@ export default function Consult(props: ConsultProps) {
           )}
         </section>
       ) : (
-        /* 본문 2열 (900px 이상 2열 / 미만 1열) */
+        /* 본문 2열 (1024px 이상 넓은 2단 / 미만 1단) */
         <div className="consult-grid">
-          {/* 왼쪽 열: 고객·강아지 정보 + 상담 노트 & AI 정리 */}
+          {/* 왼쪽 열: 고객·강아지·주의 정보 + 예약 영양 요약 + 체중·배수·재료 계량 */}
           <div className="consult-col">
             {/* 2. 고객 · 강아지 정보 */}
             <section className="card consult-card" aria-label="고객 및 강아지 정보">
@@ -761,113 +1217,9 @@ export default function Consult(props: ConsultProps) {
               </div>
             </section>
 
-            {/* 7 & 8. 상담 노트 및 AI 정리 */}
-            <section className="card consult-card" aria-label="상담 노트와 정리">
-              <div className="consult-section-head">
-                <h2 className="consult-section-title">
-                  <NotebookPen size={18} />
-                  상담 노트
-                </h2>
-                {hasUnsavedConsult ? (
-                  <span className="consult-status-pill dirty">저장되지 않은 변경</span>
-                ) : serverConsult ? (
-                  <span className="consult-status-pill">
-                    <Check size={13} />
-                    저장됨
-                  </span>
-                ) : null}
-              </div>
+            {/* 예약 영양 요약 (접이식) */}
+            <NutritionSummary bookingId={booking.id} revision={state.revision} go={go} />
 
-              {restoredDraft && (
-                <p className="small muted">
-                  새로고침 전에 임시 저장된 상담 내용을 불러왔어요. 저장하려면 아래 ‘노트 저장’을
-                  눌러 주세요.
-                </p>
-              )}
-
-              <label className="field">
-                <span className="small muted">
-                  오늘 컨디션, 알레르기 확인, 식감 선호, 급여 상담 내용을 자유롭게 기록하세요.
-                </span>
-                <textarea
-                  className="consult-textarea"
-                  aria-label="상담 노트 입력"
-                  value={notes}
-                  maxLength={MAX_NOTE_LENGTH}
-                  placeholder="예) 최근 입맛이 줄어 닭가슴살을 더 잘게 다지길 원함. 체중이 소폭 늘어 배수 조정 상담."
-                  onChange={(e) => handleNotesChange(e.target.value)}
-                />
-              </label>
-
-              <div className="consult-note-meta num">
-                <span>
-                  {serverConsult?.updatedAt
-                    ? `마지막 저장: ${formatUpdatedAt(serverConsult.updatedAt)} (${serverConsult.actor})`
-                    : '아직 서버에 저장되지 않았어요 · 입력 내용은 기기에 자동 임시 저장돼요'}
-                </span>
-                <span>
-                  {notes.length.toLocaleString('ko-KR')} / {MAX_NOTE_LENGTH.toLocaleString('ko-KR')}자
-                </span>
-              </div>
-
-              {consultError && (
-                <div className="consult-alert" role="alert">
-                  <AlertTriangle size={18} />
-                  <div>{consultError}</div>
-                </div>
-              )}
-
-              <div className="consult-actions">
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={busy || !weightIsValid}
-                  onClick={() => void saveConsultation()}
-                >
-                  <Save size={18} />
-                  노트 저장
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy || !weightIsValid}
-                  onClick={() => void handleSummarizeClick()}
-                >
-                  <Sparkles size={18} />
-                  {pendingSummarize ? '저장 후 정리 중…' : 'AI로 정리'}
-                </button>
-              </div>
-
-              {summaryError && (
-                <div className="consult-alert" role="alert">
-                  <AlertTriangle size={18} />
-                  <div>{summaryError}</div>
-                </div>
-              )}
-
-              {serverConsult?.summary && (
-                <div className="consult-summary-card" aria-label="상담 정리 결과">
-                  <div className="consult-summary-head">
-                    <strong className="row">
-                      <Sparkles size={16} />
-                      상담 정리
-                    </strong>
-                    <span className="consult-status-pill">
-                      {serverConsult.summarySource === 'rule'
-                        ? '규칙 기반 정리 · AI 연결 전'
-                        : serverConsult.summarySource === 'ai'
-                          ? 'AI 정리'
-                          : '정리 완료'}
-                    </span>
-                  </div>
-                  <div className="consult-summary-body">{serverConsult.summary}</div>
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* 오른쪽 열: 체중 입력 & 제안 + 메뉴별 배수 & 재료량 + 전체 합계 */}
-          <div className="consult-col">
             {/* 3. 체중 입력 & 대사체중 배수 제안 */}
             <section className="card consult-card" aria-label="체중 입력 및 배수 제안">
               <div className="consult-section-head">
@@ -1215,7 +1567,121 @@ export default function Consult(props: ConsultProps) {
                 )}
               </section>
             )}
-            <NutritionSummary bookingId={booking.id} revision={state.revision} go={go} />
+          </div>
+
+          {/* 오른쪽 열: 큰 상담 기록 입력란 + 상담 녹음 + AI 정리 */}
+          <div className="consult-col consult-col-notes">
+            <section className="card consult-card" aria-label="상담 노트와 녹음">
+              <div className="consult-section-head">
+                <h2 className="consult-section-title">
+                  <NotebookPen size={18} />
+                  상담 기록
+                </h2>
+                {hasUnsavedConsult ? (
+                  <span className="consult-status-pill dirty">저장되지 않은 변경</span>
+                ) : serverConsult ? (
+                  <span className="consult-status-pill">
+                    <Check size={13} />
+                    저장됨
+                  </span>
+                ) : null}
+              </div>
+
+              {restoredDraft && (
+                <p className="small muted">
+                  새로고침 전에 임시 저장된 상담 내용을 불러왔어요. 저장하려면 아래 ‘노트 저장’을
+                  눌러 주세요.
+                </p>
+              )}
+
+              <label className="field">
+                <span className="small muted">
+                  오늘 컨디션, 알레르기 확인, 식감 선호, 급여 상담 내용을 자유롭게 기록하세요.
+                </span>
+                <textarea
+                  className="consult-textarea"
+                  aria-label="상담 노트 입력"
+                  value={notes}
+                  maxLength={MAX_NOTE_LENGTH}
+                  placeholder="예) 최근 입맛이 줄어 닭가슴살을 더 잘게 다지길 원함. 체중이 소폭 늘어 배수 조정 상담."
+                  onChange={(e) => handleNotesChange(e.target.value)}
+                />
+              </label>
+
+              <div className="consult-note-meta num">
+                <span>
+                  {serverConsult?.updatedAt
+                    ? `마지막 저장: ${formatUpdatedAt(serverConsult.updatedAt)} (${serverConsult.actor})`
+                    : '아직 서버에 저장되지 않았어요 · 입력 내용은 기기에 자동 임시 저장돼요'}
+                </span>
+                <span>
+                  {notes.length.toLocaleString('ko-KR')} / {MAX_NOTE_LENGTH.toLocaleString('ko-KR')}자
+                </span>
+              </div>
+
+              {consultError && (
+                <div className="consult-alert" role="alert">
+                  <AlertTriangle size={18} />
+                  <div>{consultError}</div>
+                </div>
+              )}
+
+              <div className="consult-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy || !weightIsValid}
+                  onClick={() => void saveConsultation()}
+                >
+                  <Save size={18} />
+                  노트 저장
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || !weightIsValid}
+                  onClick={() => void handleSummarizeClick()}
+                >
+                  <Sparkles size={18} />
+                  {pendingSummarize ? '저장 후 정리 중…' : 'AI로 정리'}
+                </button>
+              </div>
+
+              {summaryError && (
+                <div className="consult-alert" role="alert">
+                  <AlertTriangle size={18} />
+                  <div>{summaryError}</div>
+                </div>
+              )}
+
+              {serverConsult?.summary && (
+                <div className="consult-summary-card" aria-label="상담 정리 결과">
+                  <div className="consult-summary-head">
+                    <strong className="row">
+                      <Sparkles size={16} />
+                      상담 정리
+                    </strong>
+                    <span className="consult-status-pill">
+                      {serverConsult.summarySource === 'rule'
+                        ? '규칙 기반 정리 · AI 연결 전'
+                        : serverConsult.summarySource === 'ai'
+                          ? 'AI 정리'
+                          : '정리 완료'}
+                    </span>
+                  </div>
+                  <div className="consult-summary-body">{serverConsult.summary}</div>
+                </div>
+              )}
+
+              <ConsultRecordingBox
+                bookingId={booking.id}
+                revision={state.revision}
+                disabled={busy || isCancelled}
+                role={session.role}
+                toast={toast}
+                onRecordingActiveChange={setRecordingActive}
+              />
+            </section>
           </div>
         </div>
       )}

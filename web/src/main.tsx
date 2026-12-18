@@ -8,7 +8,7 @@ import {
   Sparkles, Smartphone, NotebookPen, Layers, ClipboardCheck, Link2, Tag, Activity, type LucideIcon
 } from 'lucide-react'
 import type { Page, Props, Session, State } from './types'
-import { Modal } from './ui'
+import { Modal, add as addDays } from './ui'
 import Management from './Management'
 import { Dashboard, Schedule, BookingEditor } from './Bookings'
 import { Planning } from './Planning'
@@ -22,8 +22,10 @@ import Install from './Install'
 import Catalog from './Catalog'
 import Login from './Login'
 import Nutrition from './Nutrition'
+import Production from './Production'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
+import './shell.css'
 
 const navigation: Record<Page,[string,LucideIcon]> = {
   home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList], consult:['수업 진행',NotebookPen],
@@ -82,6 +84,8 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
   const [alert,announce] = useState('')
   const [stale,markStale] = useState(false)
   const lock = useRef(false)
+  const mutating = useRef(false)
+  const customRangeAt = useRef(0)
   const hide = useRef<number|undefined>(undefined)
   function toast(text:string) {
     clearTimeout(hide.current)
@@ -130,32 +134,43 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
     }
   },[state?.revision,state?.today,page,range[0],range[1]])
   function setRange(from:string,to=from) {
-    if(lock.current || !from || !to) return
+    if(mutating.current || !from || !to) return
     if(from>to){toast('종료일은 시작일 이후로 선택해 주세요.');return}
+    customRangeAt.current=performance.now()
     lock.current=true
     working(true)
     load(from,to).catch(err=>isExpired(err)?exit():toast(message(err))).finally(()=>{lock.current=false;working(false)})
   }
   function go(next:Page) {
-    if(lock.current) return
+    if(mutating.current) return
+    const hasCustomRange = performance.now() - customRangeAt.current < 150
     if(next==='home' && state) {
       lock.current=true
       working(true)
       load().catch(err=>isExpired(err)?exit():fail(message(err))).finally(()=>{lock.current=false;working(false)})
+    } else if(next==='shopping' && state && !hasCustomRange) {
+      lock.current=true
+      working(true)
+      load(state.today,addDays(state.today,2)).catch(err=>isExpired(err)?exit():toast(message(err))).finally(()=>{lock.current=false;working(false)})
+    } else if(next==='stock' && state && !hasCustomRange) {
+      lock.current=true
+      working(true)
+      load(state.today,addDays(state.today,5)).catch(err=>isExpired(err)?exit():toast(message(err))).finally(()=>{lock.current=false;working(false)})
     }
     setConsultId(undefined)
     current(next);newBooking(false);showProfile(false)
     window.scrollTo(0,0)
   }
   function openConsult(bookingId:string) {
-    if(lock.current) return
+    if(mutating.current) return
     setConsultId(bookingId)
     current('consult');newBooking(false);showProfile(false)
     window.scrollTo(0,0)
   }
   const [from,to]=range
   const mutate: Props['mutate'] = async (path,body,success='저장했어요.') => {
-    if(lock.current || !state) return false
+    if(mutating.current || lock.current || !state) return false
+    mutating.current=true
     lock.current=true
     working(true)
     let saved=false
@@ -172,7 +187,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
       else if(saved || !(err instanceof RequestError)) fail('저장 결과를 확인하지 못했어요. 재입력 전에 다시 연결해 주세요.')
       else toast(message(err))
       return false
-    } finally {lock.current=false;working(false)}
+    } finally {mutating.current=false;lock.current=false;working(false)}
   }
   async function logout() {
     try {await api('/api/logout',{});exit()}
@@ -180,7 +195,8 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
   }
   if(!state || error) return <Loading error={error}/>
   const props:Props = {state,session,page,from,to,setRange,go,openConsult,mutate,busy,toast}
-  const items=links.filter(p=>(p!=='audit'&&p!=='reports'&&p!=='integrations'&&p!=='catalog')||session.role!=='staff')
+  const items=links.filter(p=>p!=='inventory'&&p!=='integrations'&&((p!=='audit'&&p!=='reports'&&p!=='catalog')||session.role!=='staff'))
+  const sidebarItems=items.filter(p=>p!=='consult')
   function link(p:Page,mobile=false) {
     const [title,Icon] = navigation[p]
     const active = p===page || (mobile&&p==='more'&&!bottom.includes(page))
@@ -191,8 +207,14 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
   return <div className="workspace">
     <aside>
       <Brand/>
-      <nav className="sidenav">{items.map(p=>link(p))}</nav>
-      <button className="profile row" onClick={()=>showProfile(true)}><CircleUserRound/><strong>{session.name}님</strong><span className="pill demo">체험 계정</span></button>
+      <nav className="sidenav">{sidebarItems.map(p=>link(p))}</nav>
+      <div className="aside-footer">
+        <button type="button" className={'aside-consult-btn'+(page==='consult'?' active':'')} aria-current={page==='consult'?'page':undefined} onClick={()=>go('consult')}>
+          <span className="aside-consult-left"><NotebookPen size={19}/>수업 진행</span>
+          <ChevronRight size={17}/>
+        </button>
+        <button className="profile row" onClick={()=>showProfile(true)}><CircleUserRound/><strong>{session.name}님</strong><span className="pill demo">체험 계정</span></button>
+      </div>
     </aside>
     <main className="main">
       <header className="between app-head">
@@ -214,6 +236,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
         :page==='inventory'?<Inventory {...props}/>
         :page==='tasks'?<Tasks {...props}/>
         :page==='prep'||page==='shopping'?<Planning {...props}/>
+        :page==='production'?<Production {...props}/>
         :page==='reports'?<Reports {...props}/>
         :page==='integrations'?<Integrations {...props}/>
         :page==='install'?<Install {...props}/>
