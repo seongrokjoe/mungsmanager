@@ -54,10 +54,10 @@ input:focus,select:focus,textarea:focus {outline:2px solid #4b917e;outline-offse
 .btn {color:var(--pine);background:white;border:1px solid #ccdcd3}
 .btn.primary {color:white;background:var(--pine);border-color:var(--pine)}
 .btn.danger {color:#ac351d;background:#fff4ee;border-color:#f0dacf}
-.btn.small {padding:7px 12px;min-height:38px;font-size:14px;border-radius:10px}
+.btn.small {padding:7px 12px;min-height:44px;font-size:14px;border-radius:10px}
 .btn.block {width:100%;flex:1 1 0%}
 .stack>.btn.block {flex:auto}
-.icon-btn {flex-shrink:0;min-width:40px;padding:8px;min-height:40px;color:#4c6055}
+.icon-btn {flex-shrink:0;min-width:44px;padding:10px;min-height:44px;color:#4c6055}
 .text-btn {gap:3px;padding:4px 0;min-height:32px;font-weight:620;color:var(--pine);font-size:14px}
 .text-btn svg {width:16px;height:16px}
 .empty {padding:28px 12px;text-align:center;color:var(--muted)}
@@ -159,9 +159,9 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
 .form-pair {display:grid;grid-template-columns:minmax(0,1.21fr) minmax(0,1fr);gap:12px}
 .menu-edit {display:grid;gap:10px;background:var(--paper);padding:13px;border-radius:15px}
 .scale-edit {gap:6px;flex-wrap:wrap}
-.scale-edit button {background:#fff;border:1px solid #e1e6df;border-radius:10px;font-size:14px;font-weight:600;flex:1 0 35px;min-height:40px}
+.scale-edit button {background:#fff;border:1px solid #e1e6df;border-radius:10px;font-size:14px;font-weight:600;flex:1 0 44px;min-height:44px}
 .scale-edit label {display:flex;align-items:center;gap:5px;flex:1 0 72px;font-size:14px}
-.scale-edit label input[type=number] {height:40px;font-size:16px;padding:5px 2px;text-align:center;min-height:40px;border-radius:10px}
+.scale-edit label input[type=number] {height:44px;font-size:16px;padding:5px 2px;text-align:center;min-height:44px;border-radius:10px}
 .scale-edit button.selected {background:var(--pine);color:white;border-color:var(--pine)}
 .period {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .period>.row {gap:4px}
@@ -204,7 +204,7 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
 .shopping-line>div {flex-wrap:wrap;gap:4px}
 .shopping-line>div+div {margin:4px 0 8px}
 .low {color:var(--clay);font-weight:600;font-size:14px}
-.planning summary {cursor:pointer;color:var(--pine);font-weight:590}
+.planning summary {cursor:pointer;color:var(--pine);font-weight:590;min-height:44px;padding:8px 0}
 .planning details[open] .weights {margin:10px 0}
 .planning details[open] svg {transform:rotate(180deg)}
 @media (hover:hover) {
@@ -237,13 +237,15 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
 @media (max-width:860px) {
   aside,.page-title {display:none}
   .workspace {padding-left:0}
-  .main {padding:calc(20px + env(safe-area-inset-top)) 24px calc(106px + env(safe-area-inset-bottom))}
+  .main {padding:calc(20px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(106px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))}
+  .text-btn {min-height:44px;padding:6px 4px}
+  .segments button {min-height:44px}
   .mobile-brand {display:block}
   .mobile-profile,.bottom {display:flex}
   .mobile-brand h1 {font-size:24px}
   .app-head {margin-bottom:18px}
   .head-actions {gap:4px}
-  .bottom {position:fixed;z-index:5;inset:auto 0 0;justify-content:space-around;align-items:center;background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px #1c373106}
+  .bottom {position:fixed;z-index:5;inset:auto 0 0;justify-content:space-around;align-items:center;background:#fff;border-top:1px solid var(--line);padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));box-shadow:0 -4px 18px #1c373106}
   .bottom .nav-item {flex:1 1 0%;font-size:12px;min-height:54px;gap:4px;justify-content:center;flex-direction:column;color:#66756d}
   .bottom .nav-item.active {color:var(--pine);font-weight:770}
   .bottom .nav-item.active svg {stroke-width:2.5}
@@ -279,7 +281,7 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
   .demo-hint {margin-top:10px;font-size:13px}
   .add-booking {display:none}
   .grid,.overview {grid-template-columns:minmax(0,1fr);gap:14px}
-  .main {padding:calc(15px + env(safe-area-inset-top)) 16px calc(94px + env(safe-area-inset-bottom))}
+  .main {padding:calc(15px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
   .app-head {margin-bottom:14px}
   .mobile-add {display:flex;margin-top:4px}
   .dashboard {gap:14px}
@@ -289,7 +291,7 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
   .hero-date {font-size:13px}
   .hero h2 {font-size:clamp(20px,5.45vw,26px);margin:8px 0 17px}
   .hero img {width:43%;right:-1%;max-height:88%}
-  .hero .btn {min-height:41px;font-size:14px;padding:9px 12px;gap:5px}
+  .hero .btn {min-height:44px;font-size:14px;padding:9px 12px;gap:5px}
   .hero .btn svg:last-child {margin-left:0}
   .stats {gap:9px}
   .stat {padding:14px;display:flex;flex-direction:column;align-items:start;border-radius:18px;gap:0}
@@ -309,11 +311,11 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
   .period .segments {width:100%}
   .segments button {flex:1 1 auto;font-size:14px;padding-inline:10px}
   .month {gap:4px}
-  .month button {padding:8px 0 5px;font-size:15px;border-radius:11px}
+  .month button {padding:8px 0 5px;min-height:44px;font-size:15px;border-radius:11px}
   .calendar.card {padding:14px 12px}
   .calendar .row {gap:4px}
   dialog {width:100%;max-width:100%;max-height:94vh;max-height:94dvh;border-radius:24px 24px 0 0;margin:auto 0 0}
-  .modal-body {padding:0 18px calc(20px + env(safe-area-inset-bottom))}
+  .modal-body {padding:0 calc(18px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
   .modal-head {padding:14px 0}
   .requirements>div {font-size:14px;padding:14px 2px;gap:4px}
   .requirements>div:first-child {font-size:13px;padding-inline:4px}
@@ -325,20 +327,22 @@ dialog::backdrop {background:#11221d66;backdrop-filter:blur(3px)}
   .mg .row>.btn.block {flex-shrink:1}
 }
 @media (max-width:375px) {
-  .welcome-art {min-height:174px;padding:18px}
+  .welcome-art {min-height:174px;padding:calc(18px + env(safe-area-inset-top)) 18px 18px}
   .welcome-art h1 {margin:20px 0 5px}
-  .account-list {padding:21px 17px}
+  .account-list {padding:21px 17px calc(21px + env(safe-area-inset-bottom))}
   .account {padding:12px;gap:11px}
-  .main {padding-inline:12px}
+  .main {padding-inline:calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-right))}
   .card,.overview>.card {padding:15px}
+  .calendar.card {padding:12px 8px}
+  .month {gap:2px}
   .hero img {width:39%;right:-2%}
   .hero h2 {font-size:19px}
   .stat {padding:11px}
   .segments button {padding-inline:6px;font-size:13px}
-  .modal-body {padding-inline:14px}
+  .modal-body {padding-inline:calc(14px + env(safe-area-inset-left)) calc(14px + env(safe-area-inset-right))}
   .scale-edit {gap:4px}
-  .scale-edit button {font-size:13px;flex-basis:30px}
-  .scale-edit label {flex-basis:65px}
+  .scale-edit button {font-size:13px;flex-basis:44px}
+  .scale-edit label {flex-basis:72px}
   .requirements>div {font-size:13px}
   .mg .btn {font-size:14px}
 }

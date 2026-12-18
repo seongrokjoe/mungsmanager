@@ -4,8 +4,8 @@
 .mg .mg-filter input[type=search] { padding-left:42px; }
 .mg-filter svg { position:absolute; top:50%; left:14px; transform:translateY(-50%); color:var(--muted); }
 .mg-details { border-top:1px solid var(--line); padding-top:14px }
-.mg-details summary { font-size:14px; font-weight:650; cursor:pointer; color:var(--pine) }
-.mg-details[open] summary { margin-bottom:14px }
+.mg-details summary { font-size:14px; font-weight:650; cursor:pointer; color:var(--pine); min-height:44px; display:flex; align-items:center }
+.mg-details[open] summary { margin-bottom:6px }
 .mg-data { display:flex; gap:8px; padding:14px; border-radius:14px; background:var(--paper); }
 .mg-data>div { flex:1; min-width:0; display:grid; gap:6px; font-variant-numeric:tabular-nums }
 .mg-data span { font-size:12px; color:var(--muted) }
@@ -13,9 +13,9 @@
 .mg-low { color:#ad481c; }
 .mg-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .mg-fields>* { min-width:0 }
-.mg-choice { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; }
+.mg-choice { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; min-height:44px; padding:4px 0 }
 .mg-choice input { width:19px; height:19px; accent-color:var(--pine); }
-.mg-part { display:grid; grid-template-columns:minmax(0,1fr) minmax(75px,26%) 38px; gap:8px; align-items:center }
+.mg-part { display:grid; grid-template-columns:minmax(0,1fr) minmax(75px,26%) 44px; gap:8px; align-items:center }
 .mg-part>* { min-width:0; }
 .mg-list { list-style:none; padding:0; margin:0; font-size:14px; }
 .mg-list li { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
