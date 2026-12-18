@@ -41,7 +41,10 @@ Orca에 Codex(기본값), Claude, Antigravity가 설치되어 있습니다. 협�
 
 ### 시범 결과
 
-- 진행 중: Orca를 다시 시작한 뒤 Codex와 Antigravity 워크트리를 하나씩 만들어 작은 작업과 메시지 전달을 시험합니다.
+- 2026-12-18 성공: Orca 재시작 후 Git 인식(main, head 표시)을 확인했습니다. `worktree create --parent-worktree active --agent codex|antigravity`로 작업자를 만들고, 양방향 메일(dispatch/question → reply, merge_ready)과 병합까지 검증했습니다. 에이전트는 Orca 채팅(structured)으로 실행됩니다.
+- 운영 절차: 계약을 API_SPEC에 먼저 적고, 작업 지시서(파일 소유권, 포트, 검증 명령)와 함께 실행합니다. merge_ready가 오면 총괄이 diff를 검토하고 워크트리에서 테스트를 다시 돌린 뒤 main에 병합합니다. 수정이 필요하면 dispatch 메일로 같은 세션에 되돌립니다.
+- 병렬 서버: 작업자 API는 `ASPNETCORE_URLS=http://127.0.0.1:52xx`와 빈 `MUNGS_DATA_DIR`로 `server\bin\Debug\net10.0\Mungs.dll`을 실행합니다. 웹은 `MUNGS_API`를 지정해 vite를 51xx에서 실행합니다. main 폴더에서는 Release 빌드를 하지 않습니다. 5188 체험 서버가 `server/bin/Release` DLL을 잠그기 때문입니다.
+- 계정: `orca account list --json`의 rateLimits로 한도를 봅니다. Codex 한도가 차면 `orca account select --agent codex --account <id>`로 다른 계정을 고른 뒤 같은 워크트리에서 `orca agent launch --agent codex --worktree id:<worktreeId> --prompt <이어서 할 일>`로 재개합니다. 계정 선택은 새로 실행하는 에이전트에만 적용됩니다.
 
 데이터 모델은 스냅샷 단위입니다. 저장된 데이터와 호환되는 기본값을 새 필드에 제공하고 과거 DB로 읽기 테스트를 합니다. 호환성 문제를 기존 DB를 지우는 방식으로 해결하지 않습니다.
 
