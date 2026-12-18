@@ -36,6 +36,8 @@ public static class StoreSetup
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WorkshopDb>();
+        // PostgreSQL 데이터베이스 자체는 미리 준비한다. 오타로 새 DB를 만들지 않는다.
+        if (db.Database.IsNpgsql()) db.Database.OpenConnection();
         db.Database.EnsureCreated();
         if (db.WorkshopRevisions.Any()) return;
 
@@ -98,8 +100,8 @@ public sealed class Store(WorkshopDb db)
     public async Task<int> Change(int revision, string requestId, string actor, string action,
         JsonElement payload, Func<Workshop, Workshop> apply)
     {
-        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128)
-            throw new ArgumentException("요청 식별자가 비어 있거나 너무 깁니다.");
+        if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 128 || requestId.Contains('\0'))
+            throw new ArgumentException("요청 식별자는 널 문자 없이 1~128자로 입력해 주세요.");
 
         async Task<int?> FindReceipt()
         {

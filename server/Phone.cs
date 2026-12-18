@@ -42,6 +42,11 @@ public static class Phone
                     return;
                 }
                 var path=ctx.Request.Path;
+                if (HttpMethods.IsGet(ctx.Request.Method) && path == "/api/health")
+                {
+                    await next();
+                    return;
+                }
                 bool connected;
                 lock (gate)
                     connected = clients.TryGetValue(ctx.Request.Cookies[Cookie]??"", out var expiry) && expiry>DateTimeOffset.UtcNow;

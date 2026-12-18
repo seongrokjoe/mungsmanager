@@ -379,3 +379,28 @@ v4의 `consultation` 알림 조건을 변경한다. 한국 날짜 오늘이고 �
 C# decimal로 계산한다. 중량과 원본 성분값은 기존 정밀도(v3 원재료량 최대 소수 18자리)를 유지한다. 계산한 성분은 소수 셋째 자리, 비율과 백분율은 둘째 자리까지 마지막에 반올림한다. 중간값은 0에서 먼 쪽으로 처리한다. 일부만 등록된 커버리지는 0.01~99.99%로 표시해 전부 누락·전부 등록과 구별한다.
 
 `dotnet test -c Release --nologo`로 검증한다. `tests/DomainTests/NutritionTests.cs`와 `tests/ApiTests/NutritionTests.cs`에서 임시 SQLite 호환, 권한과 입력 검증, 예약 버전 고정, 손질·수율, 급여량, 건물 기준과 칼슘·인 비율, 누락과 반올림을 재현한다.
+
+## 운영 점검과 DB 이관 (계약 v10)
+
+### 점검과 로그인
+
+`GET /api/health`는 로그인 없이 호출한다. 기존 루프백·허용 사설 주소 검사 범위에서 기기 연결 쿠키도 요구하지 않는다. 응답 필드는 아래 네 개뿐이다. DB 쿼리 성공은 200, 실패는 503이다. 경로·연결 문자열·오류 상세·계정 정보는 응답하지 않는다.
+
+| 필드 | 값 |
+|---|---|
+| `connected` | DB에 연결하고 `SELECT 1`을 실행할 수 있으면 true다. |
+| `provider` | `SQLite` 또는 `PostgreSQL` |
+| `version` | DB 엔진 버전 문자열이다. 연결 실패 시 null이다. |
+| `mode` | `trial` 또는 `production` |
+
+- 기존 체험 실행은 `trial`이며 v1 체험 계정을 유지한다. `ASPNETCORE_ENVIRONMENT=Production` 또는 `DOTNET_ENVIRONMENT=Production`에서는 `MUNGS_OWNER_PIN`, `MUNGS_STAFF_PIN`, `MUNGS_ADMIN_PIN`이 모두 필요하다. 서로 다른 6~32자리 ASCII 숫자 문자열이어야 하며 위반 시 DB 초기화 전에 시작을 거부한다.
+- `POST /api/login`은 `{role, pin}`만 받는다. `role`은 owner / staff / admin, `pin`은 선행 0을 보존하는 문자열이다. 운영 화면은 사용자가 입력한 PIN을 전송한다. 서버가 역할별 PIN을 검사하고 성공 시 `{role, name}`과 세션 쿠키를 반환한다. 운영과 체험은 인증 스킴과 쿠키 이름을 분리한다. 운영 쿠키에는 Secure를 적용한다.
+- 잘못된 계정·PIN은 401이다. 운영에서 같은 접속 IP가 최근 1분 안에 5회 실패하면 다섯 번째 실패부터 1분간 모든 역할의 추가 로그인을 429로 거부한다. 성공하면 해당 IP 실패 기록을 지운다. 서버 프로세스 재시작 시 초기화된다. 기존 IP별 분당 15회 요청 제한도 두 모드에 공통 적용한다. 단일 루프백 프록시를 거치는 경우 IP 제한을 공유한다.
+
+### 공급자와 이관
+
+- `ConnectionStrings__Postgres`가 비어 있으면 SQLite, 설정되면 Npgsql이다. 웹 시작 시 EF Core `EnsureCreated`를 사용한다. PostgreSQL DB 자체는 미리 준비한다. 새 테이블이 비어 있으면 최초 시드 리비전을 만든다. 기존 테이블을 변경하는 자동 마이그레이션은 없다.
+- 두 공급자 모두 `WorkshopRevisions`의 직접 지정 정수 기본 키 `Revision`, nullable 고유 인덱스 `RequestId`, UTC 시각 `At`, `Actor`, `Action`, 원문 문자열 `Snapshot`과 재전송 비교용 `Payload`를 사용한다. 변경과 감사 정보는 같은 행에 저장한다. 서로 다른 동시 변경 중 한 건만 반영하며 충돌은 409다. 같은 요청 ID·기준 버전·작업자·동작·내용의 재전송은 기존 성공 버전을 반환한다. 감사 조회는 요청 ID가 있는 최신 100건이다.
+- SQLite는 파일 기반 단일 쓰기와 기본 키·고유 키 오류 1555/2067을 사용한다. PostgreSQL은 동시 쓰기와 고유성 오류 23505를 사용한다. SQLite의 시각은 텍스트, PostgreSQL은 `timestamp with time zone`으로 마이크로초 정밀도까지 저장한다. 요청 ID는 앱에서 공백만 있는 값, 128자 초과와 널 문자를 거부한다. SQLite의 문자열 길이 제약과 PostgreSQL의 varchar(128) 차이를 보완한다.
+- 웹 시작 전에 `dotnet Mungs.dll --migrate-to-postgres <원본 SQLite 파일>`을 실행한다. 원본은 읽기 전용 트랜잭션으로 열며, 대상의 현재 전용 스키마에 다른 테이블이나 기존 리비전이 있으면 거부한다. 테이블이 없으면 동일 EF 모델로 생성한다. 모든 리비전과 요청 이력을 재직렬화 없이 복사하고 원본·대상의 리비전 수, 전체 감사 수, 최신 리비전 번호, 최신 스냅샷 UTF-8 SHA-256을 출력·대조한 뒤 일치할 때만 대상 트랜잭션을 커밋한다. 실패 시 종료 코드는 1이다.
+- PostgreSQL에서는 SQLite 자동 백업을 건너뛰고 경고를 기록한다. `automation.json`은 별도 파일이며 DB 이관 및 덤프에 포함되지 않는다. [배포 준비 초안](DEPLOYMENT.md)에 설정·백업·되돌리기와 검증 절차를 정리했다. `dotnet test -c Release --nologo`는 기본적으로 SQLite 이관과 공급자별 스키마 생성 SQL을 검증한다. 실제 PostgreSQL 통합 테스트는 `MUNGS_TEST_POSTGRES`가 있을 때만 로컬 테스트 DB에서 실행한다.

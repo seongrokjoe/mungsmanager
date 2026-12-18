@@ -137,12 +137,12 @@ internal sealed class BackupWorker(IConfiguration config, IWebHostEnvironment ho
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!config.GetValue("Automation:BackupEnabled", true)) return;
         if (!string.IsNullOrWhiteSpace(config.GetConnectionString("Postgres")))
         {
-            log.LogWarning("PostgreSQL은 로컬 SQLite 자동 백업 대상에서 제외됩니다.");
+            log.LogWarning("PostgreSQL 모드에서는 SQLite 자동 백업을 실행하지 않습니다. DB와 automation.json을 별도로 백업하세요.");
             return;
         }
+        if (!config.GetValue("Automation:BackupEnabled", true)) return;
         var directory = Path.GetFullPath(config["MUNGS_DATA_DIR"] ?? "data", host.ContentRootPath);
         var due = TimeOnly.ParseExact(config["Automation:BackupTime"] ?? "22:00", "HH:mm", CultureInfo.InvariantCulture);
         var interval = Math.Clamp(config.GetValue("Automation:PollSeconds", 15), 1, 300);
