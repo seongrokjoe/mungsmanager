@@ -38,7 +38,7 @@ public static partial class Domain
 
         var noted = w.Consultations.Where(c => !string.IsNullOrWhiteSpace(c.Notes)).Select(c => c.BookingId).ToHashSet();
         var dogs = w.Dogs.ToDictionary(d => d.Id, d => d.Name);
-        foreach (var b in w.Bookings.Where(b => b.Date == today && b.Status != "cancelled" && !noted.Contains(b.Id)))
+        foreach (var b in w.Bookings.Where(b => b.Date == today && b.Status == "planned" && !noted.Contains(b.Id)))
             alerts.Add(new("consultation", "info", "상담 노트 미작성", $"{b.Time} · {dogs[b.DogId]}", b.Id, "consult"));
 
         return alerts;

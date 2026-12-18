@@ -13,7 +13,7 @@ public static partial class Domain
         AllowDuplicateProperties = false
     };
 
-    public static Workshop Apply(Workshop w, string action, JsonElement payload, string actor = "시스템")
+    public static Workshop Apply(Workshop w, string action, JsonElement payload, string actor = "시스템", DateOnly? today = null)
     {
         Require(payload.ValueKind == JsonValueKind.Object, "요청 형식을 확인해 주세요.");
 
@@ -40,11 +40,14 @@ public static partial class Domain
             ["dogs"] => SaveDog(w, Read<Dog>("dog")),
             ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe"), payload.GetProperty("recipe").TryGetProperty("yield", out _)),
             ["bookings"] => SaveBooking(w, Read<Booking>("booking")),
-            ["batches"] => SaveBatch(w, Read<Batch>("batch")),
+            ["products"] => SaveProduct(w, Read<SalesProduct>("product")),
+            ["production", "targets"] => SaveTarget(w, Read<ProductionTarget>("target")),
+            ["mock", "orders", var id, "ship"] => Ship(w, id, today ?? Seed.Today),
+            ["batches"] => SaveBatch(w, Read<BatchInput>("batch")),
             ["bookings", var id, "cancel"] => CloseBooking(w, id, false, actor),
             ["bookings", var id, "complete"] => CloseBooking(w, id, true, actor),
             ["batches", var id, "cancel"] => CloseBatch(w, id, false, actor),
-            ["batches", var id, "complete"] => CloseBatch(w, id, true, actor),
+            ["batches", var id, "complete"] => CloseBatch(w, id, true, actor, Read<CompletionInput>().ExpiresAt),
             _ => throw new ArgumentException("지원하지 않는 작업이에요.")
         };
 
@@ -193,15 +196,36 @@ public static partial class Domain
         return w with { Bookings = Put(w.Bookings, old, saved) };
     }
 
-    private static Workshop SaveBatch(Workshop w, Batch b)
+    private record BatchInput(string Id, string Date, int Quantity, string Status, string? ProductId = null,
+        string? Name = null, List<Menu>? Menus = null);
+    private record CompletionInput(string? ExpiresAt = null);
+
+    private static Workshop SaveBatch(Workshop w, BatchInput b)
     {
         var old = Previous(w.Batches, b.Id, x => x.Id);
         if (old != null) CheckPlanned(old.Status);
         CheckPlanned(b.Status);
         Date(b.Date);
         Require(b.Quantity > 0, "생산 수량은 1개 이상이어야 해요.");
-        CheckMenus(w, b.Menus, old?.Menus);
-        var saved = b with { Id = Id(b.Id), Name = Text(b.Name, "제품명"), Completion = null };
+        var name = b.Name?.Trim();
+        var product = b.ProductId == null ? w.Products.SingleOrDefault(p => p.Name == name)
+            : w.Products.SingleOrDefault(p => p.Id == b.ProductId) ?? throw new ArgumentException("판매 제품을 확인해 주세요.");
+        var same = product != null && old?.ProductId == product.Id;
+        Require(product == null || product.Active || same, "비활성 제품은 새 생산에 사용할 수 없어요.");
+        var menus = b.Menus;
+        if (b.ProductId != null)
+        {
+            name = product!.Name;
+            var pinned = same ? old!.Menus : product.Menus;
+            Require(menus == null || menus.SequenceEqual(pinned), "제품의 구성 메뉴와 배수를 확인해 주세요.");
+            menus = pinned;
+        }
+        else
+        {
+            if (menus == null) throw new ArgumentException("생산할 메뉴를 선택해 주세요.");
+            CheckMenus(w, menus, old?.Menus);
+        }
+        var saved = new Batch(Id(b.Id), b.Date, Text(name ?? "", "제품명"), b.Quantity, b.Status, menus, ProductId: product?.Id);
         var alreadyScheduled = w.Batches
             .Where(x => x.Id != b.Id && x.Name == saved.Name && x.Status != "cancelled" &&
                 x.Date.StartsWith(b.Date[..7], StringComparison.Ordinal))
@@ -220,13 +244,16 @@ public static partial class Domain
         return sheet == null ? next : Consume(next, sheet, actor, bookingId: id);
     }
 
-    private static Workshop CloseBatch(Workshop w, string id, bool complete, string actor)
+    private static Workshop CloseBatch(Workshop w, string id, bool complete, string actor, string? expiresAt = null)
     {
         var b = Previous(w.Batches, id, x => x.Id) ?? throw new ArgumentException("생산 일정을 선택해 주세요.");
         CheckPlanned(b.Status);
         var sheet = complete ? new Kitchen(w).Weigh(b) : null;
         var saved = b with { Status = complete ? "completed" : "cancelled", Completion = sheet };
         var next = w with { Batches = Put(w.Batches, b, saved) };
-        return sheet == null ? next : Consume(next, sheet, actor, batchId: id);
+        if (sheet == null) return next;
+        if (expiresAt != null) Require(Date(expiresAt) >= Date(b.Date), "소비기한은 생산일보다 빠를 수 없어요.");
+        var lot = Finished(b, Id(""), expiresAt);
+        return Consume(next, sheet, actor, batchId: id) with { FinishedLots = [..w.FinishedLots, lot] };
     }
 }

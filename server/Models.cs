@@ -14,7 +14,13 @@ public record Menu(string RecipeId, int Version, decimal Scale);
 public record Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt, decimal? PreviousWeight = null);
 public record WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor);
 public record Booking(string Id, string Date, string Time, string DogId, string Staff, string Note, string Status, List<Menu> Menus, Sheet? Completion = null);
-public record Batch(string Id, string Date, string Name, int Quantity, string Status, List<Menu> Menus, Sheet? Completion = null);
+public record Batch(string Id, string Date, string Name, int Quantity, string Status, List<Menu> Menus, Sheet? Completion = null, string? ProductId = null);
+public record SalesProduct(string Id, string Name, decimal Price, List<Menu> Menus, bool Active = true);
+public record ProductionTarget(string ProductId, string Month, int Quantity);
+public record FinishedLot(string Id, string? ProductId, string ProductName, string ProducedAt, int Quantity,
+    int Remaining, string? ExpiresAt, string BatchId);
+public record ShipmentLine(string LotId, int Quantity);
+public record Shipment(string OrderId, string ProductId, string ShippedAt, decimal UnitPrice, List<ShipmentLine> Lines);
 public record WorkTask(string Id, string Title, string Detail, string? Assignee, string? DueDate, string Status,
     string CreatedBy, string? CompletedBy = null, string? CompletedAt = null,
     string? BookingId = null, string? BatchId = null, string? PurchaseId = null, string? LotId = null,
@@ -28,6 +34,11 @@ public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<
     public List<StockLot> Lots { get; init; } = [];
     public List<StockMovement> StockMovements { get; init; } = [];
     public List<WorkTask> Tasks { get; init; } = [];
+    public List<SalesProduct> Products { get; init; } = [];
+    public List<ProductionTarget> ProductionTargets { get; init; } = [];
+    public List<FinishedLot> FinishedLots { get; init; } = [];
+    public List<Shipment> Shipments { get; init; } = [];
+    public string? MockOrderMonth { get; init; }
 }
 public record Sheet(string Id, List<Part> Parts, decimal Cost, List<string> Warnings, List<List<Part>>? ByMenu = null)
 {

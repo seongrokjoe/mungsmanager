@@ -158,3 +158,50 @@ PC 루프백에서 /phone을 열면 /phone/qr/{index}가 발급하는 PNG를 표
 | `consultation` | 오늘 수업 중 취소하지 않은 예약에 상담 노트가 없거나 공백이면 `info` | 예약 ID | `consult` |
 
 `dotnet test -c Release --nologo`로 검증한다. 기존 요청·백업 테스트에서는 고정된 버전을 재현하기 위해 자동 업무 생성만 끈다. `TaskAutomationTests`는 생성을 켜고 임시 SQLite DB에서 정지·재개, 재시작, 한국 자정 전환과 중복 방지를 검증한다.
+
+## 월별 생산·완제품·매출 (계약 v5)
+
+v4의 `consultation` 알림 조건을 변경한다. 한국 날짜 오늘이고 상태가 `planned`인 예약 중 상담 노트가 없거나 공백인 예약만 표시한다.
+
+### 판매 제품과 월 생산 목표
+
+변경 요청은 공통 `revision`, `requestId`, 역할 헤더와 재전송 규칙을 따른다. 날짜는 한국 날짜 `yyyy-MM-dd`, 월은 `yyyy-MM`, 금액은 원, 수량은 정수 개수다. 두 월간 조회 모두 `month`가 필수다. 잘못된 날짜·월·수량은 400이다.
+
+| 경로 | 권한과 처리 |
+|---|---|
+| GET /api/state | `workshop`에 `products`, `productionTargets`, `finishedLots`, `shipments` 배열과 가상 주문 발생 월 `mockOrderMonth`를 제공한다. 직원 응답은 제품 판매가와 출고 단가도 0이다. |
+| POST /api/products | 대표·관리자가 `product: {id, name, price, menus, active}`를 저장한다. 새 ID는 빈 문자열로 보낸다. 이름은 앞뒤 공백을 제거하고 1~100자이며 중복할 수 없다. 생산·가상 주문에 사용한 제품명은 바꿀 수 없다. 판매가는 0~10억 원의 정수다. `menus`는 1개 구성인 `{recipeId, version, scale}[]`다. `active`의 기본값은 true다. |
+| POST /api/production/targets | 대표·관리자가 `target: {productId, month, quantity}`를 저장한다. 같은 제품과 월에는 한 건만 두며 다시 저장하면 수량을 교체한다. 0 이상을 허용하고 미설정 월의 목표는 0이다. |
+| POST /api/batches | 기존 `batch`에 선택 필드 `productId`를 추가한다. 지정 시 제품명과 구성 메뉴를 서버에서 복사하므로 `name`, `menus`는 생략할 수 있다. 메뉴를 보내면 고정된 구성과 일치해야 한다. 같은 제품의 기존 계획은 제품 수정 후에도 원래 구성과 버전을 유지한다. 비활성 제품은 신규 계획에 쓸 수 없다. |
+
+기존처럼 `productId` 없이 저장할 때는 `name`과 `menus`가 필요하다. 이름이 앞뒤 공백 제거 후 대소문자까지 정확히 같으면 제품에 연결하고 기존 생산 메뉴는 보존한다. 일치하는 제품이 없으면 제품 ID는 null이며 이름으로 집계한다. 나중에 같은 이름의 제품을 등록하면 해당 생산과 완제품 LOT을 연결한다. 기본 가상 제품은 단호박 한입볼 소포장(`ball-pack`, 3,500원)과 오리 화식 1팩(`duck-pack`, 9,900원)이다.
+
+### 생산 완료와 모의 출고
+
+- `POST /api/batches/{id}/complete`는 선택 필드 `expiresAt`을 받는다. 생략하거나 null이면 기한 미지정이다. 지정하면 생산일 이후 또는 당일이어야 한다. 기존 완료 처리와 동일한 트랜잭션에 계량표, 원재료 차감, 이동 이력, 완제품 LOT 한 건을 저장한다. 예약·생산 계획, 월 목표, 주문은 완제품을 늘리지 않는다.
+- `FinishedLot`은 `{id, productId, productName, producedAt, quantity, remaining, expiresAt, batchId}`다. 생산일은 생산 일정의 `batch.date`다. 최초 수량과 남은 수량을 별도로 보관한다.
+- `GET /api/mock/store`는 기존 주문 변경 내역에서 주문 ID별 최신 버전만 채택한다. 실제 연동 없이 모의 출고한 주문을 배송완료로 표시한다. 조회는 재고를 바꾸지 않는다. 기존 화면의 `products[].available`은 0 미만일 때 0으로 표시하며 `missing`은 미출고 수량에서 재고와 생산 예정 수량을 뺀 양수 부족분이다.
+- `POST /api/mock/orders/{id}/ship`은 세 역할 모두 공통 변경 속성만 보낸다. 주문접수 상태인 최신 주문의 제품·수량을 서버가 정한다. 생산일이 오늘까지인 같은 제품 LOT을 생산일 순, 같은 날은 LOT 등록 순으로 사용한다. 소비기한은 기록용이며 차감 순서에 영향을 주지 않는다. 부분 출고는 지원하지 않는다. 재고 부족, 알 수 없는 주문, 취소·기출고 주문은 400이며 변경이 없다. 동일 요청을 재전송하면 기존 성공 버전을 반환한다.
+- `Shipment`는 `{orderId, productId, shippedAt, unitPrice, lines: [{lotId, quantity}]}`다. 출고한 한국 날짜, 출고 당시 판매가와 실제 LOT별 수량을 고정한다. 출고는 원재료를 다시 차감하지 않는다. 외부 발송과 결제는 수행하지 않는다.
+
+### 월별 수량
+
+`GET /api/production/monthly?month=2026-12`는 모든 역할에 `{month, products: [{productId, name, target, planned, completed, ordered, cancelled, shipped, open, stock, available, legacyShipped}]}`를 반환한다.
+
+| 필드 | 집계 기준 |
+|---|---|
+| `target`, `planned`, `completed` | 월 목표, 해당 월 생산일의 예정 수량 합, 완료 수량 합이다. 취소한 생산은 제외한다. 원재료 소요량에는 예정 생산만 반영한다. 목표와 주문을 생산 수량에 더하지 않는다. |
+| `ordered`, `cancelled` | 주문 발생 월의 총 주문 수량(취소 포함)과 취소 수량이다. 날짜가 없는 가상 주문은 최초 공방 생성 월에 한 번만 집계한다. 예를 들어 M-004는 변경 전 4개와 변경 후 6개 중 최신 6개만 반영한다. |
+| `shipped`, `legacyShipped` | 해당 월 출고 수량이다. 예시 데이터에서 이미 배송완료였던 M-001의 3개는 최초 월 출고에 한 번 포함하며 그 부분을 `legacyShipped`로 구분한다. 새 LOT에서 다시 빼지 않는다. |
+| `open`, `stock`, `available` | 조회 월말까지 들어온 주문 중 취소·출고되지 않은 이월 포함 수량, 월말 완제품 잔량, 판매 가능 수량이다. 과거 월말 재고는 해당 월까지 생산한 LOT의 현재 잔량에 이후 출고분을 복원한다. `available = stock - open`이며 음수는 부족분이다. |
+
+### 월간 원가와 매출
+
+`GET /api/reports/monthly?month=2026-12`는 대표·관리자만 조회한다. 직원은 403이다. 응답은 `{month, classMaterialCost, productionMaterialCost, classRevenue, products, revenue, shippedMaterialCost, grossProfit, margin}`이다.
+
+- `classMaterialCost`와 `productionMaterialCost`는 예약일과 생산일이 해당 월인 완료 계량표의 원가 합이다. 수업 매출 단가는 미정이므로 `classRevenue`는 0이다.
+- `products[]`는 `{productId, name, shipped, revenue, materialCost, grossProfit, margin}`이다. 해당 월의 모의 출고 기록을 기준으로 판매가 × 출고 수량을 합산한다. 재료비는 각 LOT의 완료 생산 원가 × 해당 월 출고 수량 ÷ 생산 수량을 합산한다. 단위 원가는 중간에 반올림하지 않는다. 제품별 총이익은 제품 매출에서 해당 출고분 재료비를 뺀 값이다.
+- 전체 `revenue`는 매출 합, `shippedMaterialCost`는 제품별 출고분 재료비 합이다. `grossProfit = revenue - shippedMaterialCost - classMaterialCost`다. 생산비 합을 다시 빼지 않는다. `margin`은 총이익 ÷ 매출 × 100을 소수 둘째 자리까지 반올림한 퍼센트이며 매출이 0이면 0이다.
+- M-001은 출고 단가와 생산 원가 기록이 없어 금액 보고서의 출고 수량과 금액에서 제외한다. 인건비·포장비·배송비·수수료는 미반영이다.
+
+이전 DB는 최초 저장 시각의 한국 월을 주문 월로 사용한다. 완료 계량표가 있는 기존 생산은 전량 미출고로 가정해 생산 ID별 LOT 한 건으로 복원한다. 기존 LOT과 원재료 재고는 유지한다. 복구된 값은 다음 변경 때 함께 저장한다. `dotnet test -c Release --nologo`로 두 테스트 프로젝트의 `ProductionTests`를 포함한 전체 테스트를 실행한다.

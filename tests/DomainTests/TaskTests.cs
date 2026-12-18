@@ -56,7 +56,7 @@ public class TaskTests : Fixtures
     }
 
     [Fact]
-    public void OnlyDueOpenTasksAndNonCancelledClassesWithMissingOrBlankNotesAlert()
+    public void OnlyDueOpenTasksAndPlannedClassesWithMissingOrBlankNotesAlert()
     {
         var w = Data() with
         {
@@ -70,6 +70,6 @@ public class TaskTests : Fixtures
             Consultations = [new("notes", Lesson.Id, "  \n", null, "", "", "대표", Day)]
         };
         var alerts = Domain.Alerts(w, TodayKst, "staff", [], []);
-        Assert.Equal(["due", Lesson.Id, "completed"], alerts.Select(a => a.RelatedId));
+        Assert.Equal(["due", Lesson.Id], alerts.Select(a => a.RelatedId));
     }
 }
