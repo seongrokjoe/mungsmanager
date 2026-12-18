@@ -1,7 +1,13 @@
 export interface Ingredient { id: string; name: string; stock: number; safety: number; incoming: number; packGrams: number; packPrice: number; supplier: string; storage: string; loss?: number }
 export interface Part { ingredientId: string; grams: number }
 export interface Recipe { id: string; version: number; name: string; method: string; parts: Part[]; yield?: number }
-export interface Dog { id: string; owner: string; name: string; breed: string; weight: number; avoid: string[]; note: string }
+export interface Owner { id: string; name: string; contact?: string | null; note?: string }
+export interface Dog {
+  id: string; owner: string; name: string; breed: string; weight: number; avoid: string[]; note: string
+  ownerId?: string | null; birthDate?: string | null; sex?: 'male' | 'female' | 'unknown' | null; neutered?: boolean | null
+  targetWeight?: number | null; activity?: 'low' | 'normal' | 'high' | null
+  allergies?: string[]; dietNote?: string; medicalNote?: string; preferred?: string[]; feedingNote?: string
+}
 export interface Menu { recipeId: string; version: number; scale: number }
 export type Status = 'planned' | 'completed' | 'cancelled'
 export interface Booking { id: string; date: string; time: string; dogId: string; staff: string; note: string; status: Status; menus: Menu[] }
@@ -16,7 +22,7 @@ export interface Purchase {
   lines:{ingredientId:string;supplier:string;packGrams:number;packPrice:number;packs:number}[]
   amount:number; decidedBy:string|null
 }
-export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[]; products?: SalesProduct[]; productionTargets?: ProductionTarget[]; finishedLots?: FinishedLot[]; shipments?: Shipment[]; mockOrderMonth?: string | null }
+export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; owners?: Owner[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[]; products?: SalesProduct[]; productionTargets?: ProductionTarget[]; finishedLots?: FinishedLot[]; shipments?: Shipment[]; mockOrderMonth?: string | null }
 export interface Sheet { id: string; parts: Part[]; cost: number; warnings: string[]; byMenu?: Part[][] | null; rawParts?: Part[]; rawByMenu?: Part[][] | null }
 export interface Need { ingredientId: string; classes: number; production: number; required: number; shortage: number; packs: number; amount: number }
 export interface Plan { sheets: Sheet[]; needs: Need[]; cost: number; amount: number }

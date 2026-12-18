@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, ChevronLeft, ChevronRight, ClipboardCheck, Pencil, Plus, Search, Target, Trash2 } from 'lucide-react'
 import { Modal, Period, grams, shortDate, won } from './ui'
-import type { Props, Dog, Ingredient, Recipe, Batch, Workshop, Menu, SalesProduct } from './types'
+import type { Props, Ingredient, Recipe, Batch, Workshop, Menu, SalesProduct } from './types'
 import Assistant from './Assistant'
+import DogProfile from './DogProfile'
 import Orders from './Orders'
 import './management.css'
 
@@ -10,7 +11,7 @@ export default function Management(p:Props) {
   return <div className="mg stack">{
     p.page==='stock' ? <Inventory {...p}/> :
     p.page==='recipes' ? <Recipes {...p}/> :
-    p.page==='dogs' ? <Customers {...p}/> :
+    p.page==='dogs' ? <DogProfile {...p}/> :
     p.page==='production' ? <Production {...p}/> :
     p.page==='orders' ? <Orders {...p}/> :
     p.page==='audit' ? <Audit revision={p.state.revision}/> : <Assistant {...p}/>
@@ -113,53 +114,6 @@ function Inventory(p:Props){
         <TextField label="구매처" name="supplier" value={edit.supplier}/>
         {!edit.id&&<Quantity name="stock" label="현재 보유량 (g)" value={edit.stock}/>}
         <button className="btn primary" disabled={p.busy}>재료 저장</button>
-      </form>
-    </Modal>}
-  </>
-}
-
-function Customers(p:Props){
-  const [filter,setFilter]=useState('')
-  const [edit,setEdit]=useState<Dog>()
-  const w=p.state.workshop
-  const items=w.dogs.filter(d=>(d.name+d.owner+d.breed).includes(filter.trim()))
-  return <>
-    <SearchBar filter={filter} setFilter={setFilter} hint="보호자 또는 강아지 검색">
-      <button className="btn primary" onClick={()=>setEdit({id:'',name:'',owner:'',weight:0,breed:'',note:'',avoid:[]})}><Plus size={17}/>고객 등록</button>
-    </SearchBar>
-    <div className="grid">{!items.length&&empty}{items.map(d=>{
-      const visits=w.bookings.filter(b=>b.dogId===d.id&&b.status!=='cancelled').sort((a,b)=>b.date.localeCompare(a.date))
-      return <section className="card stack" key={d.id}>
-        <div className="between"><div className="mg-line"><h3>{d.name}</h3><span className="muted small">{d.breed} · {d.weight}kg</span></div>
-          <button className="icon-btn" aria-label={d.name+' 수정'} onClick={()=>setEdit(d)}><Pencil size={17}/></button>
-        </div>
-        <p>{d.owner} 보호자님</p>
-        {d.avoid.length>0&&<p className="warning">주의 재료 · {w.ingredients.filter(i=>d.avoid.includes(i.id)).map(i=>i.name).join(', ')}</p>}
-        {d.note&&<p className="mg-preserve small muted">{d.note}</p>}
-        <details className="mg-details"><summary>수업 일정과 이력 · {visits.length}건</summary>
-          <ul className="mg-list">{visits.map(b=><li key={b.id}><span>{b.date}<br/>{b.status==='completed'?'완료':'예정'}</span><span>{b.menus.map(m=>recipeName(w,m)+' '+m.scale+'배').join(', ')}</span></li>)}</ul>
-        </details>
-      </section>
-    })}</div>
-    {edit&&<Modal title={edit.id?'프로필 수정':'고객과 강아지 등록'} onClose={()=>setEdit(undefined)}>
-      <form className="stack" onSubmit={async e=>{
-        e.preventDefault()
-        const f=new FormData(e.currentTarget)
-        const dog={...edit,owner:field(f,'owner'),name:field(f,'name'),breed:field(f,'breed'),weight:Number(f.get('weight')),note:field(f,'note'),avoid:f.getAll('avoid')}
-        if(await p.mutate('/api/dogs',{dog},'프로필을 저장했어요.')) setEdit(undefined)
-      }}>
-        <p className="notice">체험 중에는 가상의 정보만 입력해 주세요.</p>
-        <div className="mg-fields">
-          <TextField label="보호자명" name="owner" value={edit.owner}/>
-          <TextField label="강아지 이름" name="name" value={edit.name}/>
-          <TextField label="품종" name="breed" value={edit.breed} optional/>
-          <Quantity label="체중 (kg)" min={0.001} name="weight" value={edit.weight||undefined}/>
-        </div>
-        <fieldset className="mg-entry"><legend>주의 재료</legend>
-          <div className="mg-fields">{w.ingredients.map(i=><label key={i.id} className="mg-choice"><input type="checkbox" name="avoid" value={i.id} defaultChecked={edit.avoid.includes(i.id)}/>{i.name}</label>)}</div>
-        </fieldset>
-        <label className="field">특이사항<textarea name="note" maxLength={1000} defaultValue={edit.note}/></label>
-        <button className="btn primary" disabled={p.busy}>프로필 저장</button>
       </form>
     </Modal>}
   </>
