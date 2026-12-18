@@ -46,6 +46,25 @@ public static class Seed
             new("batch-1",Day(0),"단호박 한입볼 소포장",6,"planned",[new("muffin",1,0.25m)]),
             new("batch-2",Day(2),"오리 화식 1팩",10,"planned",[new("duck-bowl",1,0.25m)])
         ]);
+        workshop = workshop with { Ingredients = workshop.Ingredients.Select(WithExampleNutrition).ToList() };
         return Domain.InitializeCatalog(Domain.InitializeProduction(workshop, today));
+    }
+
+    private static Ingredient WithExampleNutrition(Ingredient ingredient)
+    {
+        // 가상 계산 예시. kcal, 수분·단백·지방·NFE·섬유·회분(g), 칼슘·인(mg) 순서다.
+        Nutrients? values = ingredient.Id switch
+        {
+            "chicken" => new(120, 74, 22, 3, 0, 0, 1, 10, 200),
+            "pumpkin" => new(45, 87, 1, 0.2m, 10, 1, 0.8m, 20, 40),
+            "carrot" => new(36, 89, 1, 0.2m, 7, 2, 0.8m, 30, 30),
+            "beef" => new(170, 69, 21, 9, 0, 0, 1, 10, 180),
+            "broccoli" => new(32, 89, 3, 0.5m, 4, 2.5m, 1, 40, 60),
+            "rice" => new(110, 72, 2.5m, 1, 23, 1, 0.5m, 10, 70),
+            "duck" => new(155, 71, 20, 8, 0, 0, 1, 10, 190),
+            "sweet" => new(90, 76, 1.5m, 0.2m, 19, 2.5m, 0.8m, 25, 45),
+            _ => null
+        };
+        return ingredient with { Nutrition = values is null ? null : new("가상 예시", ingredient.Id == "rice" ? "cooked" : "raw", values) };
     }
 }
