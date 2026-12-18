@@ -10,6 +10,8 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 StoreSetup.AddStore(builder);
 AuthSetup.AddAuth(builder);
+// MUNGS_AI_MODE 등 설정에 따른 구현 교체 지점. 외부 AI는 아직 연결하지 않는다.
+builder.Services.AddSingleton<ISummarizer, RuleSummarizer>();
 AutomationSetup.AddAutomation(builder);
 BackupSetup.AddBackup(builder);
 var app = builder.Build();
@@ -93,16 +95,16 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, str
     var used = reserved.ToDictionary(r => r.IngredientId, r => r.Grams);
     var lowStock = workshop.Ingredients.Where(i => i.Stock + i.Incoming < i.Safety + used.GetValueOrDefault(i.Id))
         .Select(i => i.Id).ToArray();
-    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, earlier, reserved, lowStock, role=user.FindFirstValue(ClaimTypes.Role),
+    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, earlier, reserved, lowStock, stockouts=Domain.Stockouts(workshop), role=user.FindFirstValue(ClaimTypes.Role),
         purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
 });
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
 
-foreach (var action in new[] { "bookings","batches","dogs","recipes","ingredients","stock",
+foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
 {
-    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, JsonElement body) =>
+    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, ISummarizer summarizer, JsonElement body) =>
     {
         if (ctx.Request.Headers.TryGetValue("X-Mungs-Role",out var expectedRole)
             && ctx.User.FindFirstValue(ClaimTypes.Role) != expectedRole.ToString())
@@ -117,7 +119,7 @@ foreach (var action in new[] { "bookings","batches","dogs","recipes","ingredient
         {
             var actor = ctx.User.Identity!.Name!;
             var result = await store.Change(revision, key.GetString()!, actor, path, body,
-                workshop => action.StartsWith("purchases", StringComparison.Ordinal)
+                workshop => action.StartsWith("consultations", StringComparison.Ordinal) ? Consultations.Change(workshop,path,body,actor,summarizer) : action.StartsWith("purchases", StringComparison.Ordinal)
                     ? Purchasing.Change(workshop,path,body,actor,purchaseLimit)
                     : Domain.Apply(workshop,path,body));
             return Results.Ok(new { revision = result });
