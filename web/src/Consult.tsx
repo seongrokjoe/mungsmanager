@@ -40,6 +40,7 @@ import {
   suggestScale,
 } from './consultMath'
 import type { ConsultProps, ConsultWorkshop } from './consultTypes'
+import { NutritionSummary } from './Nutrition'
 import './consult.css'
 
 const numFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 })
@@ -1176,6 +1177,7 @@ export default function Consult(props: ConsultProps) {
                 )}
               </section>
             )}
+            <NutritionSummary bookingId={booking.id} revision={state.revision} go={go} />
           </div>
         </div>
       )}
