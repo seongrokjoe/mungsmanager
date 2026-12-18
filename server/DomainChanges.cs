@@ -40,7 +40,8 @@ public static partial class Domain
             ["catalog"] => SaveCatalog(InitializeCatalog(w), Read<SupplierProduct>("product"),
                 CatalogSource(Read<CatalogInput>()), now ?? DateTimeOffset.UtcNow),
             ["stock"] => Stock(w, Read<StockChange>(), actor),
-            ["dogs"] => SaveDog(w, Read<Dog>("dog")),
+            ["dogs"] => SaveDog(w, Read<Dog>("dog"), payload.GetProperty("dog"), actor, today ?? Seed.Today),
+            ["owners"] => SaveOwner(w, Read<Owner>("owner"), payload.GetProperty("owner")),
             ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe"), payload.GetProperty("recipe").TryGetProperty("yield", out _)),
             ["bookings"] => SaveBooking(w, Read<Booking>("booking")),
             ["products"] => SaveProduct(w, Read<SalesProduct>("product")),
@@ -124,19 +125,6 @@ public static partial class Domain
         if (saved.Stock > 0) ledger.Record(saved.Id, null, saved.Stock, "count", "최초 등록");
         if (saved.Incoming > 0) ledger.Record(saved.Id, null, saved.Incoming, "incoming", "최초 등록");
         return ledger.Finish();
-    }
-
-    private static Workshop SaveDog(Workshop w, Dog dog)
-    {
-        var old = Previous(w.Dogs, dog.Id, x => x.Id);
-        Require(dog.Avoid.All(id => w.Ingredients.Any(i => i.Id == id)), "등록된 재료에서 주의 재료를 선택해 주세요.");
-        var saved = dog with
-        {
-            Id = Id(dog.Id), Owner = Text(dog.Owner, "보호자명"), Name = Text(dog.Name, "강아지 이름"),
-            Breed = Text(dog.Breed, "품종", optional: true), Weight = Measure(dog.Weight, "체중"),
-            Avoid = dog.Avoid.Distinct().ToList(), Note = Text(dog.Note, "특이사항", 1000, true)
-        };
-        return w with { Dogs = Put(w.Dogs, old, saved) };
     }
 
     private static Workshop SaveRecipe(Workshop w, Recipe recipe, bool hasYield)

@@ -9,7 +9,7 @@ public record StockMovement(string At, string IngredientId, string? LotId, decim
     string Reason, string Note, string Actor, string? BookingId = null, string? BatchId = null, string? PurchaseId = null);
 public record Part(string IngredientId, decimal Grams);
 public record Recipe(string Id, int Version, string Name, string Method, List<Part> Parts, decimal Yield = 1);
-public record Dog(string Id, string Owner, string Name, string Breed, decimal Weight, List<string> Avoid, string Note);
+public partial record Dog(string Id, string Owner, string Name, string Breed, decimal Weight, List<string> Avoid, string Note);
 public record Menu(string RecipeId, int Version, decimal Scale);
 public record Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt, decimal? PreviousWeight = null);
 public record WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor);
@@ -26,7 +26,7 @@ public record WorkTask(string Id, string Title, string Detail, string? Assignee,
     string? BookingId = null, string? BatchId = null, string? PurchaseId = null, string? LotId = null,
     string Source = "manual", string? RuleKey = null, string? TargetId = null);
 public record Alert(string Kind, string Severity, string Title, string Content, string RelatedId, string Screen);
-public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<Dog> Dogs, List<Booking> Bookings, List<Batch> Batches)
+public partial record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<Dog> Dogs, List<Booking> Bookings, List<Batch> Batches)
 {
     public List<Purchase> Purchases { get; init; } = [];
     public List<SupplierProduct> Catalog { get; init; } = [];
