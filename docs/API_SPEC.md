@@ -205,3 +205,43 @@ v4의 `consultation` 알림 조건을 변경한다. 한국 날짜 오늘이고 �
 - M-001은 출고 단가와 생산 원가 기록이 없어 금액 보고서의 출고 수량과 금액에서 제외한다. 인건비·포장비·배송비·수수료는 미반영이다.
 
 이전 DB는 최초 저장 시각의 한국 월을 주문 월로 사용한다. 완료 계량표가 있는 기존 생산은 전량 미출고로 가정해 생산 ID별 LOT 한 건으로 복원한다. 기존 LOT과 원재료 재고는 유지한다. 복구된 값은 다음 변경 때 함께 저장한다. `dotnet test -c Release --nologo`로 두 테스트 프로젝트의 `ProductionTests`를 포함한 전체 테스트를 실행한다.
+
+## 외부 연동 어댑터와 모의 동기화 (계약 v6)
+
+네이버 커머스와 구글 캘린더를 모의 구현으로만 시험한다. 외부 HTTP 호출, 실계정 인증, 실제 발주·발송은 수행하지 않는다. `MUNGS_COMMERCE_MODE`와 `MUNGS_CALENDAR_MODE`는 생략하면 `mock`이다. 실제 어댑터와 자격 증명이 없는 이 버전은 `live`를 포함해 다른 값을 설정하면 해당 설정 이름을 표시하고 시작을 중단한다.
+
+### 주문과 송장
+
+`GET /api/state`의 `workshop.commerceOrders`는 `{id, product, quantity, status, changedAt, carrier, trackingNumber}[]`다. `product`는 판매 제품명, `changedAt`은 변경 시각(+09:00)이며 송장 등록 전 택배사와 송장번호는 null이다. 기존 가상 주문에 최신 변경을 반영한다. `GET /api/mock/store`는 종전 화면용으로 결제완료를 주문접수, 취소를 주문취소로 표시한다.
+
+수동 변경은 owner, staff, admin이 공통 `revision`, `requestId`, 역할 헤더로 요청한다. 성공 시 `{revision}`은 내부 저장이 끝났음을 나타낸다. Mock 전달은 다음 자동 업무 주기에 진행한다.
+
+| 경로 | 요청과 처리 |
+|---|---|
+| POST /api/commerce/orders/{id}/confirm | 공통 속성만 전송한다. 결제완료 주문을 발주확인으로 변경한다. |
+| POST /api/commerce/orders/{id}/invoice | 공통 속성 외에 `carrier`와 `trackingNumber` 문자열이 필요하다. 각각 앞뒤 공백 제거 후 1~50자다. 발주확인 상태에서만 출고로 변경하며 v5 완제품 LOT을 생산일 순으로 차감한다. |
+
+- 기본 전이는 결제완료 → 발주확인 → 출고 → 배송중 → 배송완료다. 결제완료 중 수량 변경이 가능하다. 결제완료 또는 발주확인에서 취소할 수 있다. 배송완료에서 반품요청 → 반품완료 또는 교환요청 → 교환완료로 진행한다.
+- 주문 상태, 출고 기록, 완제품 차감과 전달 대기 명령을 한 스냅샷으로 저장한다. 재고 부족이나 허용하지 않는 전이는 400이며 변경을 저장하지 않는다. 동일 요청 재전송은 기존 버전을 반환한다. 기존 `/api/mock/orders/{id}/ship` 출고 및 v5 기출고 건은 배송완료로 간주하고 다시 차감하지 않는다. 기존 월간 집계에 주문별 최신 수량과 취소를 반영하며 가상 주문 월은 v5 기준을 유지한다.
+- 반품완료 시 `ruleKey=return`, `targetId=주문 ID`인 대표 담당 확인 업무를 한 건 만든다. 대표가 검토하며 재입고·교환 출고·환불·매출 취소는 자동 처리하지 않는다. 확인 업무를 완료해도 재고는 바뀌지 않는다.
+
+### 캘린더
+
+`workshop.calendarLinks`는 `{externalId, event}[]`다. `event`는 기존 모의 달력의 `{kind, id, date, time, title, status}`다. `kind`는 `booking` 또는 `batch`이며 내부 키는 종류와 ID의 조합이다. 생산 시각은 빈 문자열이다.
+
+- 최초 등록 후에는 동일 외부 ID로 수정한다. 취소 시 같은 이벤트의 상태를 `cancelled`로 변경한다. 내용이 같으면 다시 전송하지 않는다.
+- 외부 변경은 외부 ID와 변경 시각별로 대표 담당 확인 업무(`ruleKey=calendar`)를 만든다. 연결된 예약·생산 ID가 있으면 업무에 포함한다. 예약·생산·재고는 그대로 유지한다. 자체 전송 결과를 외부 변경으로 재수신하지 않는다.
+
+### 동기화 상태와 재시도
+
+`GET /api/integrations`는 대표·관리자 전용이며 직원은 403이다. 응답은 `{commerce, calendar, pending}`이다. `pending`은 저장 후 아직 전달 확인을 받지 못한 커머스 명령 수다. 각 연동은 `{mode, lastSyncAt, cursor, lastError, failures, retryAt, rateLimit}`을 제공한다.
+
+- `lastSyncAt`은 마지막 전체 조회 성공 시각, `cursor`는 반영한 외부 변경의 최대 시각이다. 아직 없으면 null이다. 첫 조회는 전체를 읽고 이후에는 저장한 커서에서 `Integrations:OverlapSeconds`(기본 300초)를 뺀 시각부터 포함해 재조회한다. 주문 ID별로 마지막 반영 시각 이하인 변경은 무시한다. 겹침 범위보다 더 늦게 들어온 변경은 누락될 수 있다.
+- 커머스는 `Integrations:PageSize`(기본 50) 단위로 읽는다. 모든 페이지를 수신한 뒤 주문과 커서를 함께 저장한다. 호출 한도 소진 시 다음 주기에 같은 페이지부터 이어 읽고, 실패·재시작 시 마지막 저장 커서에서 다시 읽는다. 전달 대기 명령은 응답 유실이나 저장 경합 후에도 같은 명령 ID로 재시도한다.
+- `rateLimit`은 토큰 버킷의 `{capacity, refillPerSecond, remaining, throttled}`다. 채널별로 `Integrations:Capacity`(기본 60개), `Integrations:RefillPerSecond`(기본 초당 2개)를 사용하고 호출당 1개를 쓴다. 연속 실패 횟수 `failures`에 따라 1초, 2초, 4초 순으로 최대 300초까지 기다린 뒤 `retryAt` 이후 첫 주기에 재시도한다. 성공하면 `lastError`와 `retryAt`은 null로 돌아간다. 오류에는 외부 응답 원문을 노출하지 않는다.
+- `Integrations:Enabled`는 기본 true다. 기존 자동 업무 주기(`Automation:PollSeconds`)에 실행하고 긴급 정지 중에는 두 연동 모두 멈춘다. 수동 요청은 내부에 저장되며 재개 후 전달한다. 실제 변경이 있을 때만 시스템이 `integrations/commerce` 또는 `integrations/calendar` 경로로 버전을 올린다.
+- 커서, 주문 변경, 전달 대기와 일정 매핑은 공방 스냅샷에 저장한다. 이전 DB에서 새 목록은 빈 배열, 커서는 null이다. 처리 전 Mock 입력과 읽던 페이지, 마지막 성공·오류·대기 시각, 호출 예산은 프로세스 메모리에만 있다. 재시작하면 저장된 주문·일정 정보로 Mock 상태를 복원한다.
+
+### 모의 시나리오 검증
+
+`ICommerceClient`는 변경 페이지, 상세, 발주 확인, 송장 등록, 반품·교환 상태를 제공한다. `ICalendarClient`는 이벤트 등록·수정·취소와 외부 변경 조회를 제공한다. 테스트에서 `MockCommerceClient.Publish(CommerceOrder)`와 `MockCalendarClient.Publish(CalendarChange)`를 사용해 시간차, 중복, 취소, 반품·교환, 외부 일정 수정을 재현한다. `dotnet test -c Release --nologo`로 전체를 검증한다. 기존 버전 고정 테스트의 연동 주기는 끄고, 연동 테스트는 직접 주기를 실행하거나 워커를 켜서 정지·재개를 확인한다.

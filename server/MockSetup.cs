@@ -14,7 +14,7 @@ public static class MockSetup
         new("duck-pack", Bowl, 9900, [new("duck-bowl", 1, 0.25m)])
     ];
 
-    private static readonly OrderChange[] Sample =
+    internal static readonly OrderChange[] Sample =
     [
         new("M-001", 1, Ball, 3, "주문접수"),
         new("M-002", 1, Bowl, 2, "주문접수"),
@@ -34,8 +34,10 @@ public static class MockSetup
         {
             var (_, workshop) = await store.Read();
             var month = Domain.KoreanDay(clock).ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            var shipped = workshop.Shipments.Select(s => s.OrderId).ToHashSet();
-            var orders = SampleOrders().Select(o => shipped.Contains(o.Id) ? o with { Status = "배송완료" } : o);
+            var orders = Domain.CurrentOrders(workshop).Select(o => new Order(o.Id, o.Product, o.Quantity, o.Status switch
+            {
+                "결제완료" => "주문접수", "취소" => "주문취소", _ => o.Status
+            }));
             var products = Domain.Monthly(workshop, month).Products.Select(p => new
             {
                 p.Name, p.Ordered, p.Cancelled, p.Shipped, p.Open, p.Planned, p.Completed,

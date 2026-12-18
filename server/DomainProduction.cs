@@ -47,7 +47,7 @@ public static partial class Domain
         var name = Text(product.Name, "제품명");
         Require(!w.Products.Any(p => p.Id != product.Id && p.Name == name), "이미 등록한 제품명이에요.");
         if (old != null && old.Name != name)
-            Require(!w.Batches.Any(b => b.ProductId == old.Id) && !MockSetup.SampleOrders().Any(o => o.Product == old.Name),
+            Require(!w.Batches.Any(b => b.ProductId == old.Id) && !CurrentOrders(w).Any(o => o.Product == old.Name),
                 "생산이나 주문에 사용한 제품명은 변경할 수 없어요.");
         Require(product.Price is >= 0 and <= 1_000_000_000 && decimal.Truncate(product.Price) == product.Price,
             "판매가는 0원 이상 10억 원 이하의 정수로 입력해 주세요.");
@@ -67,9 +67,9 @@ public static partial class Domain
 
     private static Workshop Ship(Workshop w, string orderId, DateOnly today)
     {
-        var order = MockSetup.SampleOrders().SingleOrDefault(o => o.Id == orderId)
+        var order = CurrentOrders(w).SingleOrDefault(o => o.Id == orderId)
             ?? throw new ArgumentException("가상 주문을 확인해 주세요.");
-        Require(order.Status == "주문접수" && !w.Shipments.Any(s => s.OrderId == orderId),
+        Require(order.Status is "결제완료" or "발주확인" && !w.Shipments.Any(s => s.OrderId == orderId),
             "취소했거나 이미 출고한 주문이에요.");
         var date = DayKey(today);
         Require(string.CompareOrdinal(w.MockOrderMonth, date[..7]) <= 0, "주문 월 이전에는 출고할 수 없어요.");

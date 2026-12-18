@@ -13,6 +13,7 @@ AuthSetup.AddAuth(builder);
 // MUNGS_AI_MODE 등 설정에 따른 구현 교체 지점. 외부 AI는 아직 연결하지 않는다.
 builder.Services.AddSingleton<ISummarizer, RuleSummarizer>();
 AutomationSetup.AddAutomation(builder);
+IntegrationSetup.AddIntegrations(builder);
 BackupSetup.AddBackup(builder);
 var app = builder.Build();
 StoreSetup.InitStore(app, Seed.Create(Domain.KoreanDay(app.Services.GetRequiredService<TimeProvider>())));
@@ -74,7 +75,11 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
     if (!ValidDate(from) || !ValidDate(to) || string.CompareOrdinal(from,to) > 0)
         return Results.BadRequest(new { message = "조회 기간을 확인해 주세요." });
     var (revision, workshop) = await store.Read();
-    workshop = workshop with { StockMovements = [] };
+    workshop = workshop with
+    {
+        StockMovements = [], CommerceOrders = Domain.CurrentOrders(workshop),
+        PendingCommerce = [], CommerceCursor = null, CalendarCursor = null
+    };
     var plan = Domain.Calculate(workshop, from, to);
     if (user.IsInRole("staff"))
     {
@@ -110,6 +115,8 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
         purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
 });
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
+api.MapGet("/integrations", async (Store store, IntegrationSync sync) => sync.Status((await store.Read()).Workshop))
+    .RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/production/monthly", async (Store store, string month) =>
     Domain.Monthly((await store.Read()).Workshop, month));
 api.MapGet("/reports/monthly", async (Store store, string month) =>
@@ -124,6 +131,7 @@ api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limi
 foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
     "tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
     "products","production/targets","mock/orders/{id}/ship",
+    "commerce/orders/{id}/confirm","commerce/orders/{id}/invoice",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
 {
@@ -145,6 +153,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
                 workshop => action.Split('/')[0] switch
                 {
                     "tasks" => Domain.ChangeTask(workshop, path, body, actor, ctx.User.FindFirstValue(ClaimTypes.Role)!, clock.GetUtcNow()),
+                    "commerce" => Domain.CommerceAction(workshop, path, body, clock.GetUtcNow()),
                     "consultations" => Consultations.Change(workshop, path, body, actor, summarizer),
                     "purchases" => Purchasing.Change(workshop, path, body, actor, purchaseLimit),
                     _ => Domain.Apply(workshop, path, body, actor, Domain.KoreanDay(clock))

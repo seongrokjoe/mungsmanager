@@ -11,7 +11,8 @@ public static partial class Domain
         CheckMonth(month);
         bool InMonth(string date) => date.StartsWith(month + "-", StringComparison.Ordinal);
         var batches = w.Batches.Where(b => InMonth(b.Date) && b.Status != "cancelled").ToLookup(b => b.Name);
-        var orders = MockSetup.SampleOrders().ToLookup(o => o.Product);
+        var orders = CurrentOrders(w).ToLookup(o => o.Product);
+        var historical = MockSetup.SampleOrders().Where(o => o.Status == "배송완료").Select(o => o.Id).ToHashSet();
         var products = w.Products.ToDictionary(p => p.Name);
         var targets = w.ProductionTargets.Where(t => t.Month == month).ToDictionary(t => t.ProductId);
         var orderMonth = w.MockOrderMonth == month;
@@ -32,11 +33,12 @@ public static partial class Domain
             var planned = batches[name].Where(b => b.Status == "planned").Sum(b => (long)b.Quantity);
             var completed = batches[name].Where(b => b.Status == "completed").Sum(b => (long)b.Quantity);
             var ordered = orderMonth ? orders[name].Sum(o => o.Quantity) : 0;
-            var cancelled = orderMonth ? orders[name].Where(o => o.Status == "주문취소").Sum(o => o.Quantity) : 0;
-            var legacy = orderMonth ? orders[name].Where(o => o.Status == "배송완료").Sum(o => o.Quantity) : 0;
+            var cancelled = orderMonth ? orders[name].Where(o => o.Status == "취소").Sum(o => o.Quantity) : 0;
+            var legacy = orderMonth ? orders[name].Where(o => historical.Contains(o.Id)).Sum(o => o.Quantity) : 0;
             var shipped = legacy + orders[name].Where(o => dispatched.TryGetValue(o.Id, out var s) && InMonth(s.ShippedAt))
                 .Sum(o => o.Quantity);
-            var open = hasOrders ? orders[name].Where(o => o.Status == "주문접수" && !dispatched.ContainsKey(o.Id))
+            var open = hasOrders ? orders[name].Where(o => o.Status != "취소" &&
+                !dispatched.ContainsKey(o.Id) && !historical.Contains(o.Id))
                 .Sum(o => o.Quantity) : 0;
             var stock = lots[name].Sum(l => (long)l.Remaining + future[l.Id].Sum(line => line.Quantity));
             return new ProductMonth(id, name, target, planned, completed, ordered, cancelled, shipped,
