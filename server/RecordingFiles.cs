@@ -73,7 +73,7 @@ internal sealed class RecordingFiles(IConfiguration config, IWebHostEnvironment 
             var info = files.Find(id).Info;
             if (info.Status != "done") throw new ArgumentException("녹음을 먼저 종료해 주세요.");
             var stream = File.Open(files.Audio(info), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            return Results.File(stream, info.ContentType, enableRangeProcessing: true);
+            return Results.File(stream, Format(info.ContentType).ContentType, enableRangeProcessing: true);
         }));
         group.MapPost("/{id}/delete", async (RecordingFiles files, string id, Delete input, Store store) =>
         {
@@ -118,15 +118,18 @@ internal sealed class RecordingFiles(IConfiguration config, IWebHostEnvironment 
             throw new ArgumentException("녹음 ID를 확인해 주세요.");
     }
 
-    private static string Extension(string type)
+    private static (string Extension, string ContentType) Format(string type)
     {
         if (string.IsNullOrWhiteSpace(type) || type.Length > 200 || type.Any(char.IsControl) ||
             !MediaTypeHeaderValue.TryParse(type, out var parsed))
             throw new ArgumentException("오디오 형식을 확인해 주세요.");
         return parsed.MediaType.Value?.ToLowerInvariant() switch
         {
-            "audio/webm" => "webm", "audio/ogg" => "ogg", "audio/mp4" => "mp4",
-            "audio/mpeg" => "mp3", "audio/wav" => "wav",
+            "audio/webm" => ("webm", type),
+            "audio/ogg" => ("ogg", type),
+            "audio/mp4" or "audio/x-m4a" or "audio/m4a" or "audio/aac" => ("mp4", "audio/mp4"),
+            "audio/mpeg" or "audio/mp3" => ("mp3", "audio/mpeg"),
+            "audio/wav" or "audio/x-wav" or "audio/wave" or "audio/vnd.wave" => ("wav", "audio/wav"),
             _ => throw new ArgumentException("지원하지 않는 오디오 형식입니다.")
         };
     }
@@ -153,7 +156,7 @@ internal sealed class RecordingFiles(IConfiguration config, IWebHostEnvironment 
     private string Audio(Info info)
     {
         CheckId(info.Id);
-        return Safe(Path.Combine(Folder(info.BookingId), info.Id + "." + Extension(info.ContentType)));
+        return Safe(Path.Combine(Folder(info.BookingId), info.Id + "." + Format(info.ContentType).Extension));
     }
 
     private Entry Load(string booking, string id)
@@ -208,11 +211,11 @@ internal sealed class RecordingFiles(IConfiguration config, IWebHostEnvironment 
     private async Task<IResult> Create(Store store, Start input, HttpContext ctx, bool upload)
     {
         await Booking(store, input.BookingId, true);
-        Extension(input.ContentType);
+        var format = Format(input.ContentType);
         Directory.CreateDirectory(Folder(input.BookingId));
         var id = Guid.NewGuid().ToString("N");
         var now = Now;
-        var info = new Info(id, input.BookingId, input.ContentType, 0, null, upload ? "done" : "recording",
+        var info = new Info(id, input.BookingId, format.ContentType, 0, null, upload ? "done" : "recording",
             ctx.User.Identity!.Name!, now, now);
         var path = Audio(info);
         try
@@ -235,14 +238,14 @@ internal sealed class RecordingFiles(IConfiguration config, IWebHostEnvironment 
     private async Task<IResult> Chunk(string id, int seq, HttpContext ctx)
     {
         CheckId(id);
-        var type = Extension(ctx.Request.ContentType ?? "");
+        var type = Format(ctx.Request.ContentType ?? "").Extension;
         using var bytes = new MemoryStream();
         await Copy(ctx, bytes, ChunkLimit);
         return await Locked(() =>
         {
             var entry = Find(id);
             var info = entry.Info;
-            if (Extension(info.ContentType) != type) throw new ArgumentException("시작할 때의 오디오 형식을 사용해 주세요.");
+            if (Format(info.ContentType).Extension != type) throw new ArgumentException("시작할 때의 오디오 형식을 사용해 주세요.");
             if (seq >= 0 && seq < entry.Sizes.Count && entry.Sizes[seq] == bytes.Length) return Results.Ok();
             if (seq != entry.Sizes.Count || info.Status != "recording")
                 return Results.Conflict(new { message = "녹음 상태와 조각 순서를 확인해 주세요." });
