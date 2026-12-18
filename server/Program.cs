@@ -64,9 +64,10 @@ MockSetup.MapMock(app);
 
 var api = app.MapGroup("/api").RequireAuthorization();
 decimal purchaseLimit = Math.Max(0,app.Configuration.GetValue("Purchases:Limit",200_000m));
-api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, string? to) =>
+api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider clock, string? from, string? to) =>
 {
-    var date = Seed.Today;
+    var date = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(9)).Date);
+    var role = user.FindFirstValue(ClaimTypes.Role)!;
     var today = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     from ??= today;
     to ??= from;
@@ -81,6 +82,7 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, str
         workshop = workshop with
         {
             Ingredients = workshop.Ingredients.Select(i => i with { PackPrice = 0 }).ToList(),
+            Tasks = workshop.Tasks.Where(Domain.StaffTask).ToList(),
             Purchases = workshop.Purchases.Select(Purchasing.HidePrice).ToList(),
             Bookings = workshop.Bookings.Select(b => b with { Completion = Hide(b.Completion) }).ToList(),
             Batches = workshop.Batches.Select(b => b with { Completion = Hide(b.Completion) }).ToList()
@@ -98,8 +100,11 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, str
     var used = reserved.ToDictionary(r => r.IngredientId, r => r.Grams);
     var lowStock = workshop.Ingredients.Where(i => i.Stock + i.Incoming < i.Safety + used.GetValueOrDefault(i.Id))
         .Select(i => i.Id).ToArray();
-    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, recipeWeights, expiring=Domain.Expiring(workshop,date),
-        earlier, reserved, lowStock, stockouts=Domain.Stockouts(workshop), role=user.FindFirstValue(ClaimTypes.Role),
+    var stockouts = Domain.Stockouts(workshop);
+    var expiring = Domain.Expiring(workshop, date);
+    var alerts = Domain.Alerts(workshop, date, role, stockouts, expiring);
+    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, recipeWeights, expiring, alerts,
+        earlier, reserved, lowStock, stockouts, role,
         purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
 });
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
@@ -111,10 +116,11 @@ api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limi
 }).RequireAuthorization(p => p.RequireRole("owner","staff","admin"));
 
 foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
+    "tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
 {
-    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, ISummarizer summarizer, JsonElement body) =>
+    var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, ISummarizer summarizer, TimeProvider clock, JsonElement body) =>
     {
         if (ctx.Request.Headers.TryGetValue("X-Mungs-Role",out var expectedRole)
             && ctx.User.FindFirstValue(ClaimTypes.Role) != expectedRole.ToString())
@@ -129,12 +135,20 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
         {
             var actor = ctx.User.Identity!.Name!;
             var result = await store.Change(revision, key.GetString()!, actor, path, body,
-                workshop => action.StartsWith("consultations", StringComparison.Ordinal) ? Consultations.Change(workshop,path,body,actor,summarizer) : action.StartsWith("purchases", StringComparison.Ordinal)
-                    ? Purchasing.Change(workshop,path,body,actor,purchaseLimit)
-                    : Domain.Apply(workshop,path,body,actor));
+                workshop => action.Split('/')[0] switch
+                {
+                    "tasks" => Domain.ChangeTask(workshop, path, body, actor, ctx.User.FindFirstValue(ClaimTypes.Role)!, clock.GetUtcNow()),
+                    "consultations" => Consultations.Change(workshop, path, body, actor, summarizer),
+                    "purchases" => Purchasing.Change(workshop, path, body, actor, purchaseLimit),
+                    _ => Domain.Apply(workshop, path, body, actor)
+                });
             return Results.Ok(new { revision = result });
         }
         catch (InvalidOperationException ex) { return Results.Conflict(new { message = ex.Message }); }
+        catch (UnauthorizedAccessException ex) when (action.StartsWith("tasks", StringComparison.Ordinal))
+        {
+            return Results.Json(new { message = ex.Message }, statusCode: 403);
+        }
     });
     if (action is "recipes" or "ingredients" or "purchases/{id}/approve" or "purchases/{id}/cancel")
         endpoint.RequireAuthorization(p => p.RequireRole("owner","admin"));

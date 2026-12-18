@@ -41,6 +41,7 @@ public sealed class BackupTests : IDisposable
                 ["MUNGS_DATA_DIR"] = directory,
                 ["ConnectionStrings:Postgres"] = "",
                 ["Automation:BackupEnabled"] = automatic.ToString(),
+                ["Automation:TasksEnabled"] = "false",
                 ["Automation:BackupTime"] = "22:01",
                 ["Automation:PollSeconds"] = "1",
                 ["Logging:LogLevel:Default"] = "Critical"

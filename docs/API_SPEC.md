@@ -109,3 +109,52 @@ PC 루프백에서 /phone을 열면 /phone/qr/{index}가 발급하는 PNG를 표
 - `incoming`의 `delta`는 입고예정량 증감 g이다. 직접 변경, 모의 구매 승인(`purchaseId` 포함), 입고에 따른 예정량 감소를 각각 기록한다. 재료 등록 시 양수인 초기 보유량과 예정량은 각각 `count`, `incoming`으로 기록한다.
 - 이전 DB는 별도 변환 없이 손실률 0, 수율 1, LOT과 이동 이력은 빈 배열, 기존 보유량 전부를 미지정 잔량으로 읽는다. 이전 완료 건의 원재료량은 저장된 순중량과 같다. 기존 메뉴별 기록이 없으면 `rawByMenu`도 null이다. 재료·레시피 수정 시 새 비율 필드를 생략하면 직전 값을 유지한다.
 - LOT과 누적 이력은 공방 스냅샷에 함께 저장하므로 변경이 쌓이면 DB 용량이 증가한다. `dotnet test -c Release --nologo`로 가상 데이터의 전체 테스트를 실행한다. 두 테스트 프로젝트의 `InventoryTests`에서 이전 DB 읽기, 총량 대조, 중복 완료와 이력 조회를 검증한다.
+
+## 업무와 알림 (계약 v4)
+
+### 업무 목록과 변경
+
+`GET /api/state`의 `workshop.tasks`는 `WorkTask[]`다. 이전 스냅샷에 필드가 없으면 빈 배열로 읽는다. 대표와 관리자는 모든 업무를 보고 직원은 담당이 `staff` 또는 미지정인 업무만 본다. 담당 단위는 체험 역할이다.
+
+| WorkTask 필드 | 형식과 의미 |
+|---|---|
+| `id`, `title`, `detail` | 서버 발급 ID, 필수 제목(최대 100자), 상세(최대 2,000자, 기본 빈 문자열) |
+| `assignee`, `dueDate` | 담당은 `owner`, `staff`, null(미지정) 중 하나다. 기한은 한국 날짜 `yyyy-MM-dd` 또는 null이다. 둘 다 기본 null이다. |
+| `status`, `createdBy`, `completedBy`, `completedAt` | 상태는 `open`, `done`, `cancelled`다. 생성자와 완료자는 작업자 이름이다. 완료 시각은 `yyyy-MM-ddTHH:mm:ss+09:00`이다. 완료 상태 외에는 완료자와 완료 시각이 null이다. |
+| `bookingId`, `batchId`, `purchaseId`, `lotId` | 관련 예약, 생산, 구매, LOT의 ID다. 해당 없으면 null이다. LOT은 자동 업무에서만 설정한다. |
+| `source`, `ruleKey`, `targetId` | 출처는 `manual` 또는 `auto`다. 수동 업무의 규칙 키와 대상 ID는 null이다. |
+
+모든 POST는 v1의 `revision`, `requestId`, `X-Mungs-Role`, 재전송과 감사 로그 규칙을 따른다. 성공 시 `{revision}`을 받고 state를 다시 조회한다. 잘못된 입력이나 상태 전환은 400, 권한 부족은 403, 버전·역할 충돌은 409다.
+
+| 경로 | 요청과 처리 |
+|---|---|
+| POST /api/tasks | 공통 속성과 `task: {id, title, detail, assignee, dueDate, bookingId, batchId, purchaseId}`를 전송한다. ID 생략 또는 빈 문자열이면 모든 역할이 수동 업무를 생성할 수 있다. 초기 상태는 `open`이다. 기존 ID이면 열린 수동 업무의 입력 필드 전체를 교체한다. 선택 필드 생략 시 기본값을 적용하므로 유지할 값도 보낸다. 관련 ID는 존재해야 한다. 생성자·완료 정보·상태·출처·규칙은 서버가 정한다. 직원은 자신이 만든 직원 담당 또는 미지정 업무만 수정한다. 대표에게 배정하면 직원 목록에서 빠진다. |
+| POST /api/tasks/{id}/complete | 공통 속성만 보낸다. 열린 업무를 완료하고 세션 작업자와 한국 시각을 기록한다. 직원은 직원 담당 또는 미지정 업무만 완료한다. |
+| POST /api/tasks/{id}/cancel | 대표·관리자가 열린 업무를 취소한다. 삭제하지 않고 이력과 자동 생성 키를 유지한다. |
+| POST /api/tasks/{id}/reopen | 대표·관리자는 완료 또는 취소한 업무를 다시 열 수 있다. 직원은 직원 담당 또는 미지정 업무 중 직원이 완료한 건만 다시 연다. 완료자와 완료 시각을 비운다. |
+
+### 자동 업무
+
+기존 자동 업무 워커가 시작 시와 주기마다 한국 날짜와 공방 버전을 확인한다. `Automation:TasksEnabled`의 기본값은 true다. 긴급 정지 중에는 생성하지 않고 재개 후 다시 확인한다. 한 주기에 추가할 업무를 한 버전으로 저장하며 감사 기록의 작업자는 `시스템`, 경로는 `tasks/auto`다. 사용자 변경과 충돌하면 다음 주기에 최신 상태로 재검사한다. 추가할 업무가 없으면 버전을 올리지 않는다.
+
+| ruleKey | targetId와 생성 조건 | 제목 · 담당 · 기한 |
+|---|---|---|
+| `prep` | 내일 날짜. 내일 `planned` 수업이나 생산이 한 건 이상이면 날짜별 한 건 | 내일 준비 확인 · staff · 오늘 |
+| `purchase` | 구매 ID. `ApprovalRequired` 요청마다 `purchaseId`도 설정 | 구매 승인 확인 · owner · 생성일 |
+| `expiry` | LOT ID. 잔량이 있고 소비기한이 오늘부터 3일 뒤까지이거나 이미 지난 LOT마다 `lotId`도 설정 | 사용 또는 폐기 확인 · staff · 소비기한 |
+
+같은 `ruleKey`와 `targetId`는 완료·취소·재시작 후에도 재생성하지 않는다. 자동 업무도 사람이 완료 또는 취소한다. 연결된 예약·구매·재고를 변경해도 업무 상태는 유지한다. 업무를 완료해도 제조 완료, 구매 승인, 폐기는 별도로 처리해야 한다.
+
+### 계산형 알림
+
+`GET /api/state`의 최상위 `alerts`는 `{kind, severity, title, content, relatedId, screen}[]`다. 조회 기간과 무관하게 한국 오늘과 현재 상태로 계산한다. DB 저장이나 외부 발송은 하지 않는다. 제목과 내용에 서버가 가격·구매 금액을 넣지 않는다. 직원에게 공유하는 업무 제목과 상세는 입력한 문구대로 노출된다.
+
+| kind | 조건과 severity | relatedId | screen |
+|---|---|---|---|
+| `task` | 조회 가능한 `open` 업무 중 오늘 마감은 `warn`, 기한 경과는 `danger` | 업무 ID | `tasks` |
+| `stockout` | `stockouts.safetyDate`가 오늘부터 3일 뒤까지이거나 이미 지났으면 `warn`, 같은 범위에 재고 부족일도 있으면 `danger` | 재료 ID | `stock` |
+| `expiry` | v3 `expiring`의 오늘부터 7일 뒤까지는 `warn`, 경과는 `danger` | LOT ID | `stock` |
+| `purchase` | 대표·관리자만 승인 대기 요청마다 `info` | 구매 ID | `shopping` |
+| `consultation` | 오늘 수업 중 취소하지 않은 예약에 상담 노트가 없거나 공백이면 `info` | 예약 ID | `consult` |
+
+`dotnet test -c Release --nologo`로 검증한다. 기존 요청·백업 테스트에서는 고정된 버전을 재현하기 위해 자동 업무 생성만 끈다. `TaskAutomationTests`는 생성을 켜고 임시 SQLite DB에서 정지·재개, 재시작, 한국 자정 전환과 중복 방지를 검증한다.
