@@ -8,7 +8,7 @@ import PurchaseQueue from './PurchaseQueue'
 export function Planning(props:Props) {
   return <div className="stack planning">
     <Period {...props} today={props.state.today}/>
-    <div className="print-heading">멍솥 · {props.page==='prep'?'수업 준비표':'장보기 목록'} · {props.from} – {props.to}</div>
+    <div className="print-heading">Mungs · {props.page==='prep'?'수업 준비표':'장보기 목록'} · {props.from} – {props.to}</div>
     {props.page==='prep'?<Prep {...props}/>:<Shopping {...props}/>}
   </div>
 }
@@ -22,7 +22,7 @@ function Shopping(props:Props) {
   const supplier=(id:string)=>ingredient(w,id).supplier||'구매처 미지정'
   const stores=[...new Set(shopping.map(n=>supplier(n.ingredientId)))]
   const groups=stores.map(name=>({name,items:shopping.filter(n=>supplier(n.ingredientId)===name)}))
-  const text=['멍솥 장보기 · '+from+(from===to?'':' ~ '+to),...groups.flatMap(g=>[
+  const text=['Mungs 장보기 · '+from+(from===to?'':' ~ '+to),...groups.flatMap(g=>[
     '['+g.name+']',...g.items.map(n=>{
       const i=ingredient(w,n.ingredientId)
       return i.name+' '+grams(i.packGrams)+' × '+n.packs+'팩'+(prices?' · '+won(n.amount):'')

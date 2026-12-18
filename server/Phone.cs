@@ -51,7 +51,7 @@ public static class Phone
                     if (HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers.Accept.ToString().Contains("text/html"))
                     {
                         ctx.Response.ContentType = "text/html; charset=utf-8";
-                        await ctx.Response.WriteAsync(Page("<h1>PC에 다시 연결해 주세요</h1><p>멍솥을 실행한 PC에서 ‘휴대폰 연결’을 열고 새 QR을 스캔하세요.<br>서버를 다시 시작했거나 연결 후 12시간이 지나면 새 코드가 필요해요.</p>"));
+                        await ctx.Response.WriteAsync(Page("<h1>PC에 다시 연결해 주세요</h1><p>Mungs를 실행한 PC에서 ‘휴대폰 연결’을 열고 새 QR을 스캔하세요.<br>서버를 다시 시작했거나 연결 후 12시간이 지나면 새 코드가 필요해요.</p>"));
                         return;
                     }
                     await ctx.Response.WriteAsJsonAsync(new { message="PC에서 휴대폰 연결 QR을 다시 스캔해 주세요." });
@@ -92,7 +92,7 @@ public static class Phone
             return Results.File(png.GetGraphic(8),"image/png");
         });
         app.MapGet("/connect",()=>Results.Content(Page("""
-            <h1>멍솥 AI 매니저</h1><p id="result">PC에 연결 중입니다…</p><script src="/connect.js"></script>
+            <h1>MungsManager</h1><p id="result">PC에 연결 중입니다…</p><script src="/connect.js"></script>
             """),"text/html; charset=utf-8"));
         app.MapGet("/connect.js",()=>Results.Text("""
             (async()=>{
@@ -120,7 +120,7 @@ public static class Phone
 
     private static string Page(string html)=>"""
         <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>멍솥 · 휴대폰 연결</title><style>
+        <title>Mungs · 휴대폰 연결</title><style>
         body{background:#f7f8f4;color:#173c32;text-align:center;font:16px/1.7 system-ui,sans-serif;word-break:keep-all;margin:6vh auto;padding:20px}
         div{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:28px auto} article{border-radius:24px;background:white;padding:20px 30px}
         h1{letter-spacing:-1.3px}h2{font-size:19px;margin:4px}p{color:#456459}a{color:#137159;font-weight:700}small{color:#65736e}

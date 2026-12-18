@@ -1,6 +1,6 @@
 {
-  "name": "멍솥 AI 매니저",
-  "short_name": "멍솥",
+  "name": "MungsManager",
+  "short_name": "MungsManager",
   "lang": "ko",
   "start_url": "/",
   "display": "standalone",

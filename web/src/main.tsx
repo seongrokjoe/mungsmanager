@@ -29,7 +29,7 @@ const roles = [
   ['admin','관리자','공방 관리와 변경 이력 확인',ShieldCheck,'3333'],
 ] as const
 function Brand() {
-  return <div className="brand row"><img width="42" height="42" src="/icon.svg" alt=""/><strong>멍솥</strong><span>AI 매니저</span></div>
+  return <div className="brand row"><img width="42" height="42" src="/icon.svg" alt=""/><strong>Mungs</strong><span>Manager</span></div>
 }
 function PhoneLink() {
   return ['localhost','127.0.0.1'].includes(location.hostname)?<a className="text-btn phone" href="/phone"><Smartphone/>휴대폰 연결<ChevronRight/></a>:null
@@ -241,7 +241,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
     {adding&&<BookingEditor {...props} close={()=>newBooking(false)}/>}
     {profile&&<Modal title="내 계정" onClose={()=>showProfile(false)}><div className="stack">
       <h3>{session.name}님 · 체험 계정</h3>
-      <p className="notice">멍솥 체험용 공방입니다. 실제 고객 정보는 입력하지 마세요.</p>
+      <p className="notice">Mungs 체험용 공방입니다. 실제 고객 정보는 입력하지 마세요.</p>
       <PhoneLink/>
       <button className="btn" onClick={logout}><LogOut size={18}/>로그아웃</button>
     </div></Modal>}
