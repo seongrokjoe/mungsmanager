@@ -18,6 +18,7 @@ import Tasks from './Tasks'
 import { AlertsPanel } from './AlertsPanel'
 import Reports from './Reports'
 import Integrations from './Integrations'
+import Install from './Install'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
 
@@ -25,7 +26,7 @@ const navigation: Record<Page,[string,LucideIcon]> = {
   home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList], consult:['수업 진행',NotebookPen],
   prep:['수업 준비',CookingPot], shopping:['장보기',ShoppingBasket], stock:['재고 관리',Package], inventory:['LOT·소비기한',Layers], tasks:['업무',ClipboardCheck],
   recipes:['레시피 관리',BookOpen], dogs:['고객 · 강아지',Dog], production:['생산 관리',ChefHat],
-  orders:['주문 관리',ShoppingBag], integrations:['스토어·캘린더 연동',Link2], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], more:['더보기',Ellipsis]
+  orders:['주문 관리',ShoppingBag], integrations:['스토어·캘린더 연동',Link2], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], install:['홈 화면에 추가하기',Smartphone], more:['더보기',Ellipsis]
 }
 const links = (Object.keys(navigation) as Page[]).filter(p=>p!=='more')
 const bottom: Page[] = ['home','calendar','prep','shopping','more']
@@ -260,6 +261,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
         :page==='prep'||page==='shopping'?<Planning {...props}/>
         :page==='reports'?<Reports {...props}/>
         :page==='integrations'?<Integrations {...props}/>
+        :page==='install'?<Install {...props}/>
         :page==='more'? <div className="stack">
           <AlertsPanel state={state} go={go} openConsult={openConsult} compact/>
           <div className="card stack">

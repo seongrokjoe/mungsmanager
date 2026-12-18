@@ -6,6 +6,7 @@ import {
 import type { Booking, Menu, Props, Workshop } from './types'
 import { Modal, Period, add, dayNames, grams, monthStart, shortDate, weekStart, won } from './ui'
 import { AlertsPanel } from './AlertsPanel'
+import { InstallBanner } from './Install'
 import type { TasksState } from './tasksTypes'
 
 const sorted=(w:Workshop,from:string,to:string) => w.bookings.filter(b=>b.date>=from&&b.date<=to)
@@ -29,6 +30,7 @@ export function Dashboard(props:ScheduleProps) {
     ['shopping',ShoppingBasket,'구매 필요',shortage.length,'종'],
   ] as const
   return <div className="stack dashboard">
+    <InstallBanner onOpen={()=>go('install')}/>
     <section className="hero">
       <div className="hero-meta">
         <div className="hero-date row"><CalendarDays size={15}/>{shortDate(today)}</div>

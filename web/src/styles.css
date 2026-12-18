@@ -195,8 +195,8 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--danger-line);
 }
 .btn.small {
-  padding: 7px 12px;
-  min-height: 44px;
+  padding: 6px 12px;
+  min-height: 36px;
   font-size: 13px;
   border-radius: var(--radius-sm);
 }
@@ -225,8 +225,8 @@ input:focus, select:focus, textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 13px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -554,7 +554,7 @@ aside .brand { padding: 4px 10px }
 .consult-entry {
   flex-shrink: 0;
   padding: 0 11px;
-  min-height: 44px;
+  min-height: 36px;
   font-size: 13px;
   color: var(--pine);
   border-color: var(--line-strong);
@@ -837,6 +837,80 @@ dialog::backdrop { background: rgba(22, 24, 23, 0.45); backdrop-filter: blur(4px
 }
 .phone { text-decoration: none; gap: 6px }
 
+/* PWA Install Guide & Home iOS Banner */
+.install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+.install-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+.install-banner-copy svg { color: var(--pine) }
+.install-banner-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0 }
+.install-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
+.install-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.install-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.install-step-num {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--pine);
+  background: var(--mint);
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.install-step-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.install-step h3 { font-size: 15px }
+.install-step p { font-size: 13px; color: var(--muted); line-height: 1.55 }
+.install-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px }
+.install-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+.install-list li svg { color: var(--muted); margin-top: 2px }
+@media (max-width: 700px) {
+  .install-steps { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .install-step { padding: 16px }
+  .install-banner { flex-wrap: wrap }
+  .install-banner-actions { width: 100%; justify-content: flex-end }
+}
+
 /* Tablet / Compact Desktop */
 @media (min-width: 861px) and (max-width: 1080px) {
   aside { width: 204px; padding-inline: 10px }
@@ -865,6 +939,8 @@ dialog::backdrop { background: rgba(22, 24, 23, 0.45); backdrop-filter: blur(4px
   .main {
     padding: calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(98px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
   }
+  .btn, .btn.small, .icon-btn, .text-btn, .filter-chip, .segments button, .consult-entry { min-height: 44px }
+  .btn.small { padding: 8px 12px; min-width: 44px }
   .text-btn { min-height: 44px; padding: 6px 4px }
   .segments button { min-height: 44px }
   .mobile-brand { display: block }
@@ -937,6 +1013,8 @@ dialog::backdrop { background: rgba(22, 24, 23, 0.45); backdrop-filter: blur(4px
   .demo-hint { margin-top: 8px; font-size: 12px }
 
   .add-booking, .desktop-print { display: none }
+  .btn, .btn.small, .icon-btn, .text-btn, .filter-chip, .segments button, .consult-entry { min-height: 44px }
+  .btn.small, .icon-btn { min-width: 44px }
   .grid, .overview { grid-template-columns: minmax(0, 1fr); gap: 14px }
   .main {
     padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
