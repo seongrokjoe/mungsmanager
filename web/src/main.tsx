@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import {
-  ArrowRight, BarChart3, BookOpen, CalendarDays, ShoppingBag, ChefHat, ChevronRight,
+  BarChart3, BookOpen, CalendarDays, ShoppingBag, ChefHat, ChevronRight,
   CircleUserRound, ClipboardList, CookingPot, Dog, Ellipsis, History, House,
-  LoaderCircle, LogOut, Package, Plus, RefreshCw, ShieldCheck, ShoppingBasket,
-  Sparkles, UsersRound, Smartphone, NotebookPen, Layers, ClipboardCheck, Link2, Tag, type LucideIcon
+  LoaderCircle, LogOut, Package, Plus, RefreshCw, ShoppingBasket,
+  Sparkles, Smartphone, NotebookPen, Layers, ClipboardCheck, Link2, Tag, type LucideIcon
 } from 'lucide-react'
 import type { Page, Props, Session, State } from './types'
 import { Modal } from './ui'
@@ -20,6 +20,7 @@ import Reports from './Reports'
 import Integrations from './Integrations'
 import Install from './Install'
 import Catalog from './Catalog'
+import Login from './Login'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
 
@@ -31,11 +32,6 @@ const navigation: Record<Page,[string,LucideIcon]> = {
 }
 const links = (Object.keys(navigation) as Page[]).filter(p=>p!=='more')
 const bottom: Page[] = ['home','calendar','prep','shopping','more']
-const roles = [
-  ['owner','대표','수업과 재료비, 구매 계획을 한눈에',ChefHat,'1111'],
-  ['staff','직원','수업 준비와 입출고 기록',UsersRound,'2222'],
-  ['admin','관리자','공방 관리와 변경 이력 확인',ShieldCheck,'3333'],
-] as const
 function Brand() {
   return <div className="brand row"><img width="30" height="30" src="/icon.svg" alt=""/><strong>Mungs</strong><span>Manager</span></div>
 }
@@ -63,49 +59,6 @@ const message = (err:unknown) => err instanceof RequestError ? err.message : '�
 const isExpired = (err:unknown) => err instanceof RequestError && err.status===401
 const requestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 
-function SignIn({signedIn}: {signedIn:(session:Session)=>void}) {
-  const [pending,setPending]=useState(false)
-  const [error,setError]=useState('')
-  async function login(role:string,pin:string) {
-    setPending(true)
-    try {signedIn(await api<Session>('/api/login',{role,pin}))}
-    catch(err){setError(message(err));setPending(false)}
-  }
-  return <div className="welcome">
-    <main className="signin">
-      <section className="welcome-art">
-        <div>
-          <Brand/>
-          <div className="welcome-copy">
-            <p className="welcome-eyebrow">Workshop Operations</p>
-            <h1>오늘의 수업과 준비를<br/>단정하게 정리해요</h1>
-            <p className="welcome-sub">예약부터 계량표, 재고, 구매처별 장보기까지 한 화면에서 관리합니다.</p>
-          </div>
-        </div>
-        <ul className="welcome-points">
-          <li>수업·생산 통합 계량표 자동 계산</li>
-          <li>보유량·안전재고·입고 예정 실시간 추적</li>
-          <li>식이 주의 재료 사전 확인 및 알림</li>
-        </ul>
-      </section>
-      <section className="account-list stack">
-        <span className="pill demo">가상 데이터 체험</span>
-        <h2>어떤 역할로 시작할까요?</h2>
-        <p className="muted">계정을 선택하면 바로 로그인돼요.</p>
-        {roles.map(([role,title,detail,Icon,pin])=>
-          <button key={role} className={'account row '+role} disabled={pending} onClick={()=>login(role,pin)}>
-            <span className="role-icon"><Icon size={20}/></span>
-            <span><b>{title}{role==='staff'?'으로':'로'} 시작</b><small>{detail}</small></span>
-            <ArrowRight size={18}/>
-          </button>
-        )}
-        {error&&<p role="alert" className="warning">{error}</p>}
-        <p className="small muted demo-hint">체험용 공방입니다. 실제 고객 정보는 입력하지 마세요.</p>
-        <PhoneLink/>
-      </section>
-    </main>
-  </div>
-}
 function Loading({error}: {error?:string}) {
   return <div className="loading-screen stack"><Brand/>{error?<><p role="alert">{error}</p><button className="btn" onClick={()=>location.reload()}>다시 연결</button></>:<LoaderCircle className="spin" aria-label="불러오는 중"/>}</div>
 }
@@ -291,7 +244,7 @@ function App() {
     api<Session>('/api/session').then(setSession).catch(err=>isExpired(err)?setSession(null):setError(message(err)))
   },[])
   if(session===undefined) return <Loading error={error}/>
-  return session?<Workspace session={session} exit={()=>setSession(null)}/>:<SignIn signedIn={setSession}/>
+  return session?<Workspace session={session} exit={()=>setSession(null)}/>:<Login signedIn={setSession}/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
 if(import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{})

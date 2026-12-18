@@ -1,0 +1,91 @@
+/* 운영 모드 로그인 화면 보조 스타일 (styles.css 디자인 토큰 기반) */
+.login-checking {
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  text-align: center;
+}
+
+.login-role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-role-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 14px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: border-color 0.14s, background-color 0.14s;
+}
+
+.login-role-btn .role-icon {
+  width: 38px;
+  height: 38px;
+}
+
+.login-role-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.login-role-copy b {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.login-role-copy small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login-role-btn.selected {
+  border-color: var(--pine);
+  background: var(--mint);
+}
+
+.login-role-btn.selected .role-icon {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: var(--surface);
+}
+
+.login-role-btn.selected .login-role-copy b {
+  color: var(--pine);
+}
+
+.login-pin-form {
+  margin-top: 4px;
+  gap: 12px;
+}
+
+.login-pin-form input[type="password"] {
+  min-height: 48px;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .login-role-btn:not(.selected):not(:disabled):hover {
+    border-color: var(--line-strong);
+    background: var(--paper);
+  }
+}
+
+@media (max-width: 700px) {
+  .login-role-btn {
+    min-height: 54px;
+    padding: 11px 12px;
+  }
+}
