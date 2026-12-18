@@ -22,6 +22,27 @@ server/Models.cs의 record를 camelCase JSON으로 사용. string ID, 날짜 YYY
 | GET /api/automation | paused, heartbeat, jobs를 조회한다. 요약 작업별 key, title, status, at, summary, revision, attempts를 제공한다. |
 | POST /api/automation | 관리자 전용. paused 불리언으로 자동 업무를 중지·재개한다. 동일 설정 요청에는 다시 상태를 변경하지 않는다. |
 
+## 상담과 수업 진행 (계약 v2, 2026-12-18)
+
+수업 진행 화면은 수업 직전 대표가 고객과 상담하면서 사용한다. 재료량 미리보기는 화면에서 즉시 계산한다. 확정 계량표는 계속 서버 decimal 계산을 기준으로 한다.
+
+모델은 server/Models.cs에 추가한다. Workshop의 새 목록은 과거 DB와 호환되도록 기본값을 빈 목록 `[]`으로 둔다.
+
+- `Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt)`: 예약 1건에 상담 1건이 대응한다. Summary는 정리 전에는 빈 문자열이다. SummarySource는 `""`, `"rule"`, `"ai"` 중 하나다. UpdatedAt은 한국 시각 `yyyy-MM-ddTHH:mm:ss+09:00` 형식이다.
+- `WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor)`: 체중 변화 이력이다. Source는 `"consultation"` 또는 `"profile"`이다.
+- `Workshop.Consultations` 목록과 `Workshop.WeightLogs` 목록을 추가한다. 둘 다 기본값은 `[]`이다.
+
+| 메서드와 경로 | 요청과 결과 |
+|---|---|
+| GET /api/state | 기존 응답에 `stockouts: [{ingredientId, safetyDate, stockoutDate}]`를 추가한다. 값은 Domain.Stockouts 결과다. workshop에는 consultations와 weightLogs가 포함된다. |
+| POST /api/consultations | 공통 변경 속성과 `consultation: {bookingId, notes, weight}`를 전송한다. 같은 bookingId의 상담이 있으면 수정하고 없으면 새로 만든다. 취소된 예약에는 거절(400)한다. 서버가 Id, Actor, UpdatedAt을 설정한다. notes는 최대 20,000자다. weight는 null이거나 0.1~150kg이다. weight가 현재 Dog.Weight와 다르면 Dog.Weight를 바꾸고, 예약 날짜로 WeightLog(Source="consultation")를 추가한다. 같은 예약의 같은 체중이 다시 저장되면 이력을 중복으로 남기지 않는다. 노트를 고쳐도 기존 Summary는 유지한다. |
+| POST /api/consultations/{bookingId}/summarize | 공통 변경 속성만 전송한다. 상담 노트, 체중 변화, 예약 메뉴와 배수, 강아지 주의 재료를 바탕으로 정리문을 만들어 Summary에 저장한다. 외부 AI 호출이 승인·설정되기 전에는 규칙 기반 정리(SummarySource="rule")를 사용한다. 규칙 기반 정리는 체중 변화, 메뉴와 배수, 주의 재료 충돌, 노트 줄 목록을 한국어 글머리표로 정리한다. 노트가 비어 있으면 400을 반환한다. |
+| POST /api/bookings | 배수 변경은 기존 계약을 그대로 사용한다. 메뉴의 version은 예약 시 고정된 값을 보낸다. |
+
+권한은 owner, staff, admin 모두 허용한다. 상담 노트의 내용은 감사 로그(action)에 남기지 않고 "상담 노트 저장"처럼 동작만 기록한다.
+
+화면의 체중 기반 배수 제안은 다음 식을 사용한다. 대사체중 비율에 따라 `제안 배수 = 예약 배수 × (새 체중 / 화면을 열 때의 Dog.Weight)^0.75`로 계산하고 0.05 단위로 반올림한다. 이 규칙은 시제품용 가정이며, 운영자가 확인하기 전까지 제안으로만 표시한다. 적용 여부는 대표가 직접 선택한다.
+
 ## 휴대폰 연결
 
 PC 루프백에서 /phone을 열면 /phone/qr/{index}가 발급하는 PNG를 표시한다. 주소의 fragment에 있는 임의 코드를 브라우저가 읽고 즉시 주소에서 제거한다. POST /connect에 value를 전달하면 서버가 1회권을 소비하고 HttpOnly 기기 쿠키를 발급한다. 코드는 10분, 기기 세션은 최대 12시간이며 서버 재시작 시 무효다. 기기 연결 후에도 별도 체험 로그인이 필요하다. OTP, PIN, QR 사진, 쿠키를 로그와 저장소에 남기지 않는다.
