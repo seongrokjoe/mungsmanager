@@ -29,7 +29,7 @@ const roles = [
   ['admin','관리자','공방 관리와 변경 이력 확인',ShieldCheck,'3333'],
 ] as const
 function Brand() {
-  return <div className="brand row"><img width="42" height="42" src="/icon.svg" alt=""/><strong>Mungs</strong><span>Manager</span></div>
+  return <div className="brand row"><img width="30" height="30" src="/icon.svg" alt=""/><strong>Mungs</strong><span>Manager</span></div>
 }
 function PhoneLink() {
   return ['localhost','127.0.0.1'].includes(location.hostname)?<a className="text-btn phone" href="/phone"><Smartphone/>휴대폰 연결<ChevronRight/></a>:null
@@ -66,19 +66,29 @@ function SignIn({signedIn}: {signedIn:(session:Session)=>void}) {
   return <div className="welcome">
     <main className="signin">
       <section className="welcome-art">
-        <Brand/>
-        <h1>오늘도 맛있는<br/>하루를 만들어요</h1>
-        <img className="welcome-illustration" src="/chef.svg" alt="화식을 준비하는 강아지 셰프"/>
+        <div>
+          <Brand/>
+          <div className="welcome-copy">
+            <p className="welcome-eyebrow">Workshop Operations</p>
+            <h1>오늘의 수업과 준비를<br/>단정하게 정리해요</h1>
+            <p className="welcome-sub">예약부터 계량표, 재고, 구매처별 장보기까지 한 화면에서 관리합니다.</p>
+          </div>
+        </div>
+        <ul className="welcome-points">
+          <li>수업·생산 통합 계량표 자동 계산</li>
+          <li>보유량·안전재고·입고 예정 실시간 추적</li>
+          <li>식이 주의 재료 사전 확인 및 알림</li>
+        </ul>
       </section>
       <section className="account-list stack">
-        <span className="pill">가상 데이터 체험</span>
+        <span className="pill demo">가상 데이터 체험</span>
         <h2>어떤 역할로 시작할까요?</h2>
         <p className="muted">계정을 선택하면 바로 로그인돼요.</p>
         {roles.map(([role,title,detail,Icon,pin])=>
           <button key={role} className={'account row '+role} disabled={pending} onClick={()=>login(role,pin)}>
-            <span className="role-icon"><Icon size={24}/></span>
+            <span className="role-icon"><Icon size={20}/></span>
             <span><b>{title}{role==='staff'?'으로':'로'} 시작</b><small>{detail}</small></span>
-            <ArrowRight size={20}/>
+            <ArrowRight size={18}/>
           </button>
         )}
         {error&&<p role="alert" className="warning">{error}</p>}
@@ -212,7 +222,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
     <aside>
       <Brand/>
       <nav className="sidenav">{items.map(p=>link(p))}</nav>
-      <button className="profile row" onClick={()=>showProfile(true)}><CircleUserRound/><strong>{session.name}님</strong><span className="pill">체험 계정</span></button>
+      <button className="profile row" onClick={()=>showProfile(true)}><CircleUserRound/><strong>{session.name}님</strong><span className="pill demo">체험 계정</span></button>
     </aside>
     <main className="main">
       <header className="between app-head">

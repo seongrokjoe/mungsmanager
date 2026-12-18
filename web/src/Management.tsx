@@ -57,11 +57,11 @@ function Inventory(p:Props){
     </SearchBar>
     <div className="between wrap">
       <span className="muted small">전체 예정 수업과 생산 기준</span>
-      <label className="mg-choice"><input type="checkbox" checked={low} onChange={e=>setLow(e.target.checked)}/>부족한 재료만</label>
+      <button type="button" className={'filter-chip'+(low?' active':'')} aria-pressed={low} onClick={()=>setLow(v=>!v)}>부족한 재료만</button>
     </div>
     <div className="grid">{!items.length&&empty}{items.map(i=><section className="card stack" key={i.id}>
       <div className="between">
-        <div className="mg-line"><h3>{i.name}</h3><span className="pill">{i.storage}</span>{short(i)&&<span className="pill warn">부족 예상</span>}</div>
+        <div className="mg-line"><h3>{i.name}</h3><span className="pill demo">{i.storage}</span>{short(i)&&<span className="pill warn">부족 예상</span>}</div>
         {manager&&<button className="icon-btn" aria-label={i.name+' 수정'} onClick={()=>setEdit(i)}><Pencil size={17}/></button>}
       </div>
       <div className="mg-data">
@@ -280,10 +280,10 @@ function Recipes(p:Props){
     </SearchBar>
     <div className="grid">{!items.length&&empty}{items.map(r=><section className="card stack" key={r.id}>
       <div className="between">
-        <div className="mg-line"><h3>{r.name}</h3><span className="pill">v{r.version}</span></div>
+        <div className="mg-line"><h3>{r.name}</h3><span className="pill demo">v{r.version}</span></div>
         {manager&&<button className="icon-btn" aria-label={r.name+' 수정'} onClick={()=>setEdit(r)}><Pencil size={17}/></button>}
       </div>
-      <div className="between small"><span className="muted">1배 기준 · 재료 {r.parts.length}종</span>{manager&&<b>재료비 {won(p.state.recipeCosts[r.id+'@'+r.version])}</b>}</div>
+      <div className="between wrap small"><span className="muted">1배 기준 · 재료 {r.parts.length}종</span>{manager&&<b className="tabular">재료비 {won(p.state.recipeCosts[r.id+'@'+r.version])}</b>}</div>
       {content(r)}
       {r.version>1&&<details className="mg-details"><summary>이전 버전 보기</summary>
         {w.recipes.filter(old=>old.id===r.id&&old.version!==r.version).reverse().map(old=><div className="stack mg-details" key={old.version}><b>v{old.version} · {old.name}</b>{content(old)}</div>)}

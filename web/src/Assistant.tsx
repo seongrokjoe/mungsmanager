@@ -44,7 +44,7 @@ export default function Assistant(p:Props){
   }
   return <div className="grid">
     <section className="card stack">
-      <div className="row"><Sparkles size={22}/><h2>무엇을 도와드릴까요?</h2></div>
+      <div className="row"><Sparkles size={19}/><h2>무엇을 도와드릴까요?</h2></div>
       <p className="small muted">정해진 문장을 이해하는 체험용 비서예요. 외부 AI로 데이터를 보내지 않아요.</p>
       <form className="stack" onSubmit={e=>{e.preventDefault();ask(message)}}>
         <textarea rows={2} required aria-label="비서에게 요청" placeholder={examples[0]} maxLength={200} value={message} onChange={e=>{setMessage(e.target.value);setAnswer(undefined)}} disabled={waiting}/>
@@ -64,7 +64,7 @@ export default function Assistant(p:Props){
       <div className="row wrap">{examples.map(t=><button key={t} className="btn small mg-prompt" disabled={waiting||p.busy} onClick={()=>ask(t)}>{t}</button>)}</div>
     </section>
     <section className="card stack">
-      <div className="between wrap"><div className="row"><Clock3 size={21}/><h2>자동 업무</h2></div>
+      <div className="between wrap"><div className="row"><Clock3 size={19}/><h2>자동 업무</h2></div>
         {worker&&<span className={'pill '+(worker.paused||failed?'warn':'')}>{failed?'확인 필요':worker.paused?'정지됨':'실행 중'}</span>}
       </div>
       <p className="muted small">이 PC의 서버가 켜져 있을 때 당일 브리핑과 다음 날 준비표를 자동으로 작성해요.</p>
