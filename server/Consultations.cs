@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
 
 namespace Mungs;
@@ -18,7 +18,7 @@ public sealed class RuleSummarizer : ISummarizer
         string Number(decimal n) => n.ToString("0.############################", CultureInfo.InvariantCulture);
         var history = w.WeightLogs.Where(l => l.DogId == dog.Id).ToList();
         var weight = c.Weight is decimal kg
-            ? history.Count > 1 ? $"{Number(history[^2].Kg)}kg → {Number(kg)}kg" : $"{Number(kg)}kg (이전 체중 기록 없음)"
+            ? c.PreviousWeight is decimal previous ? $"{Number(previous)}kg → {Number(kg)}kg ({(kg > previous ? "+" : "")}{Number(kg - previous)}kg)" : history.Count > 1 ? $"{Number(history[^2].Kg)}kg → {Number(kg)}kg" : $"{Number(kg)}kg (이전 체중 기록 없음)"
             : $"{Number(dog.Weight)}kg (상담 측정 없음)";
         var recipes = b.Menus.Select(m => (Menu:m, Recipe:w.Recipes.Single(r => r.Id == m.RecipeId && r.Version == m.Version))).ToList();
         var conflicts = recipes.SelectMany(r => r.Recipe.Parts).Where(p => dog.Avoid.Contains(p.IngredientId))
@@ -46,12 +46,15 @@ public static class Consultations
             var booking = Booking(w, input.BookingId);
             var dog = w.Dogs.Single(d => d.Id == booking.DogId);
             var old = w.Consultations.SingleOrDefault(c => c.BookingId == booking.Id);
-            var consultation = new Consultation(old?.Id ?? Guid.NewGuid().ToString("N"), booking.Id, input.Notes, input.Weight, old?.Summary ?? "", old?.SummarySource ?? "", actor, now);
+            var previousWeight = old?.PreviousWeight ?? (input.Weight is decimal measured && measured != dog.Weight ? dog.Weight : (decimal?)null);
+            var consultation = new Consultation(old?.Id ?? Guid.NewGuid().ToString("N"), booking.Id, input.Notes, input.Weight, old?.Summary ?? "", old?.SummarySource ?? "", actor, now, previousWeight);
             var logs = w.WeightLogs;
-            if (input.Weight is decimal kg && dog.Weight != kg && old?.Weight != kg)
+            if (input.Weight is decimal kg)
             {
-                // 동일한 체중 저장은 이력을 늘리지 않는다.
-                logs = [..logs, new(dog.Id, booking.Date, kg, "consultation", actor)];
+                // 같은 예약 날짜의 상담 이력은 교체하고, 원래 체중으로 되돌리면 제거한다.
+                logs = logs.Where(l => !(l.DogId == dog.Id && l.Date == booking.Date && l.Source == "consultation")).ToList();
+                if (kg != (previousWeight ?? dog.Weight))
+                    logs.Add(new(dog.Id, booking.Date, kg, "consultation", actor));
             }
             return w with { Consultations = w.Consultations.Where(c => c.BookingId != booking.Id).Append(consultation).ToList(),
                 Dogs = w.Dogs.Select(d => d.Id == dog.Id && input.Weight.HasValue ? d with { Weight = input.Weight.Value } : d).ToList(), WeightLogs = logs };
@@ -69,5 +72,3 @@ public static class Consultations
         return b;
     }
 }
-
-
