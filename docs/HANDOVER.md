@@ -25,7 +25,23 @@
 
 Orca에서 현재 작업 폴더를 인식하며 Codex가 기본 에이전트입니다. ChatGPT 로그인 상태를 확인했습니다. 전역 Git 대신 dev.cmd가 기존 Codex 런타임의 Git을 보완합니다. 서버 의존성은 .tools/dotnet, 프런트엔드는 .tools/node에 있습니다. 사용자 계정이나 시스템 PATH를 변경할 필요가 없습니다.
 
-최초 로컬 소스 커밋은 `958aa10`입니다. Git에서 main과 깨끗한 작업 트리를 확인했고 Orca 프로젝트의 기본 참조도 main으로 설정했습니다. 이 세션의 Orca CLI는 해당 저장소를 Git으로 표시하지만 작업 트리의 branch와 head가 비어 있고 ref 검색 결과가 없습니다. 독립 워크트리를 만들기 전에 Orca의 Git 인식 여부를 확인하세요. 현재는 명령 프롬프트에서 `call dev.cmd` 후 `git status -sb`와 `git log -1`을 쓰면 됩니다. 아직 원격 저장소가 없습니다.
+최초 로컬 소스 커밋은 `958aa10`입니다. Orca 프로젝트의 기본 참조는 main입니다. 아직 원격 저장소가 없습니다.
+
+Orca에서 branch와 head가 비어 보이고 워크트리 생성이 `spawn C:\WINDOWS\System32\git ENOENT`로 실패한 원인은 시스템 PATH에 Git이 없었기 때문입니다. 2026-12-18에 사용자 승인을 받아 winget으로 Git for Windows 2.56.1을 설치했고 `C:\Program Files\Git\cmd`가 시스템 PATH에 등록되었습니다. Orca는 시작할 때의 PATH를 사용하므로 설치 후 Orca를 다시 시작해야 반영됩니다.
+
+## 멀티 에이전트 협업 (Codex · Claude · Antigravity)
+
+Orca에 Codex(기본값), Claude, Antigravity가 설치되어 있습니다. 협업 방식은 다음과 같습니다.
+
+- 에이전트마다 `orca worktree create --no-parent --agent <codex|antigravity|claude>`로 별도 워크트리와 브랜치를 만듭니다. 메시지는 `orca orchestration send`로 주고받고, 진행 상황은 `orca agent read`로 확인합니다.
+- 역할 분담은 다음과 같습니다. Claude는 총괄, 계약, 통합, 리뷰를 맡습니다. Codex는 서버와 계산 로직, Antigravity는 모바일 UI와 화면 검증을 맡습니다. main 병합은 총괄 한 명만 합니다.
+- `.tools`, `node_modules`, `bin`은 Git에 포함되지 않아 새 워크트리에는 없습니다. 워크트리에서 빌드할 때는 원본 폴더 `C:\Users\PC\Desktop\AI\MungsManager\.tools`의 dotnet과 node를 절대 경로로 사용합니다.
+- 서버를 동시에 실행하는 경우 워크트리마다 다른 포트와 `MUNGS_DATA_DIR`을 사용합니다. 5188 포트는 체험 서버 전용입니다.
+- 시범 운영 결과는 아래 "시범 결과"에 기록합니다.
+
+### 시범 결과
+
+- 진행 중: Orca를 다시 시작한 뒤 Codex와 Antigravity 워크트리를 하나씩 만들어 작은 작업과 메시지 전달을 시험합니다.
 
 데이터 모델은 스냅샷 단위입니다. 저장된 데이터와 호환되는 기본값을 새 필드에 제공하고 과거 DB로 읽기 테스트를 합니다. 호환성 문제를 기존 DB를 지우는 방식으로 해결하지 않습니다.
 
