@@ -10,7 +10,7 @@ export interface Dog {
 }
 export interface Menu { recipeId: string; version: number; scale: number }
 export type Status = 'planned' | 'completed' | 'cancelled'
-export interface Booking { id: string; date: string; time: string; dogId: string; staff: string; note: string; status: Status; menus: Menu[] }
+export interface Booking { id: string; date: string; time: string; dogId: string; staff: string; note: string; status: Status; menus: Menu[]; price?: number | null }
 export interface Batch { id: string; date: string; name: string; quantity: number; status: Status; menus: Menu[]; productId?: string | null }
 export interface SalesProduct { id: string; name: string; price: number; menus: Menu[]; active: boolean; recipeId?: string | null; unitsPerBatch?: number | null }
 export interface ProductionTarget { productId: string; month: string; quantity: number }
@@ -23,7 +23,7 @@ export interface Purchase {
   amount:number; decidedBy:string|null
 }
 export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; owners?: Owner[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[]; products?: SalesProduct[]; productionTargets?: ProductionTarget[]; finishedLots?: FinishedLot[]; shipments?: Shipment[]; mockOrderMonth?: string | null
-  dayNotes?: DayNote[]; productionRuns?: ProductionRun[]; commerceOrders?: CommerceOrder[] }
+  defaultClassPrice?: number; dayNotes?: DayNote[]; productionRuns?: ProductionRun[]; commerceOrders?: CommerceOrder[] }
 export interface Sheet { id: string; parts: Part[]; cost: number; warnings: string[]; byMenu?: Part[][] | null; rawParts?: Part[]; rawByMenu?: Part[][] | null }
 export interface Need { ingredientId: string; classes: number; production: number; required: number; shortage: number; packs: number; amount: number }
 export interface Plan { sheets: Sheet[]; needs: Need[]; cost: number; amount: number }
@@ -71,4 +71,14 @@ export interface CommerceOrder {
 export interface Recording {
   id: string; bookingId: string; contentType: string; bytes: number; durationSeconds?: number | null
   status: 'recording' | 'done'; actor: string; createdAt: string; updatedAt: string
+}
+// 계약 v12 (docs/API_SPEC.md '보호자 분리·병합과 수익·정산')
+export interface SettlementProduct { productId: string; name: string; orders: number; quantity: number; revenue: number; unitMaterialCost: number | null; materialCost: number; profit: number; margin: number }
+export interface Settlement {
+  from: string; to: string
+  classes: { count: number; priced: number; revenue: number; materialCost: number; profit: number }
+  products: SettlementProduct[]
+  store: { orders: number; revenue: number; cancelledAmount: number; returnedAmount: number }
+  purchases: { receipts: number; receiptTotal: number }
+  revenue: number; materialCost: number; grossProfit: number; margin: number; limitations: string[]
 }

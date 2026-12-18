@@ -491,3 +491,43 @@ C# decimal로 계산한다. 중량과 원본 성분값은 기존 정밀도(v3 �
 ### 숨김
 
 LOT·소비기한 메뉴, 완제품 LOT 목록, 생산 완료 시 소비기한 입력, `expiry` 알림은 화면에서 숨긴다. 서버 데이터와 API는 유지한다.
+
+## 보호자 분리·병합과 수익·정산 (계약 v12, 2026-12-19)
+
+### 보호자 분리·병합
+
+대표·관리자만 쓴다. 감사 이력에는 v8과 같이 연락처 원문 대신 해시를 남긴다.
+
+| 경로 | 처리 |
+|---|---|
+| POST /api/owners/{id}/split | `{dogIds, owner: {name, contact, note}}`. 지정한 강아지를 새 보호자로 옮긴다. `dogIds`는 1개 이상이고 모두 해당 보호자의 강아지여야 한다. 원래 보호자에게 1마리 이상 남아야 한다(모두 옮기려면 보호자 수정). 새 보호자 검증은 v8 저장 규칙과 같다. |
+| POST /api/owners/{id}/merge | `{targetId}`. 원래 보호자의 모든 강아지를 대상 보호자로 옮기고 원래 보호자를 삭제한다. 자기 자신과는 병합할 수 없다. |
+
+옮긴 강아지의 `owner` 표시 이름은 새 보호자 이름으로 바뀐다. 예약·상담·체중 기록은 강아지 ID로 연결돼 그대로 유지된다.
+
+### 수업료
+
+- `Booking.price`(원 정수, 0~1천만, null 허용)를 추가한다. 이전 예약은 null이다.
+- `Workshop.defaultClassPrice`(기본 0)를 `POST /api/settings` `{defaultClassPrice}`로 대표·관리자가 저장한다.
+- 예약 저장 시 `price`를 생략하면 기존 값을 유지하고, 신규면 기본 수업료를 쓴다.
+- 직원 응답에서는 `price`와 `defaultClassPrice`가 0이다. 직원이 예약을 수정할 때 보낸 `price`는 무시하고 기존 값을 유지한다.
+
+### 기간 정산
+
+`GET /api/reports/settlement?from&to`는 대표·관리자만 조회한다(최대 366일). 응답 구조는 다음과 같다.
+
+```
+{from, to,
+ classes: {count, priced, revenue, materialCost, profit},
+ products: [{productId, name, orders, quantity, revenue, unitMaterialCost, materialCost, profit, margin}],
+ store: {orders, revenue, cancelledAmount, returnedAmount},
+ purchases: {receipts, receiptTotal},
+ revenue, materialCost, grossProfit, margin, limitations}
+```
+
+- 수업: 기간 안의 완료 예약이다. `priced`는 가격이 있는 건수, `revenue`는 가격 합이다. 재료비는 완료 계량표 원가다.
+- 제품: 스토어 주문의 `orderedAt`(없으면 `changedAt`)이 기간 안인 주문이다. 취소·반품완료는 매출에서 빼고 각각 `cancelledAmount`, `returnedAmount`로 집계한다. 금액은 `amount`, 없으면 판매가 × 수량이다.
+- `unitMaterialCost`는 해당 제품의 완료 생산 기간 원가를 실제 생산 개수로 나눈 가중 평균이다. 주문 시점 이전 최근 완료분을 쓰며, 없으면 null로 두고 `limitations`에 적는다.
+- `purchases`는 기간 안에 확정한 영수증 실지출(배송비 포함)이다. 현금 흐름 참고용이며 이익 계산에는 넣지 않는다.
+- `grossProfit = revenue − materialCost`다. `margin`은 소수 둘째 자리 퍼센트이고 매출이 0이면 0이다.
+- 인건비, 포장비, 수수료, 배송비 수입은 미반영이며 `limitations`에 항상 적는다.
