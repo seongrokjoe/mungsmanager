@@ -5,7 +5,7 @@ import {
   ArrowRight, BarChart3, BookOpen, CalendarDays, ShoppingBag, ChefHat, ChevronRight,
   CircleUserRound, ClipboardList, CookingPot, Dog, Ellipsis, History, House,
   LoaderCircle, LogOut, Package, Plus, RefreshCw, ShieldCheck, ShoppingBasket,
-  Sparkles, UsersRound, Smartphone, NotebookPen, Layers, ClipboardCheck, type LucideIcon
+  Sparkles, UsersRound, Smartphone, NotebookPen, Layers, ClipboardCheck, Link2, type LucideIcon
 } from 'lucide-react'
 import type { Page, Props, Session, State } from './types'
 import { Modal } from './ui'
@@ -17,6 +17,7 @@ import Inventory from './Inventory'
 import Tasks from './Tasks'
 import { AlertsPanel } from './AlertsPanel'
 import Reports from './Reports'
+import Integrations from './Integrations'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
 
@@ -24,7 +25,7 @@ const navigation: Record<Page,[string,LucideIcon]> = {
   home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList], consult:['수업 진행',NotebookPen],
   prep:['수업 준비',CookingPot], shopping:['장보기',ShoppingBasket], stock:['재고 관리',Package], inventory:['LOT·소비기한',Layers], tasks:['업무',ClipboardCheck],
   recipes:['레시피 관리',BookOpen], dogs:['고객 · 강아지',Dog], production:['생산 관리',ChefHat],
-  orders:['주문 관리',ShoppingBag], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], more:['더보기',Ellipsis]
+  orders:['주문 관리',ShoppingBag], integrations:['스토어·캘린더 연동',Link2], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], more:['더보기',Ellipsis]
 }
 const links = (Object.keys(navigation) as Page[]).filter(p=>p!=='more')
 const bottom: Page[] = ['home','calendar','prep','shopping','more']
@@ -223,7 +224,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
   }
   if(!state || error) return <Loading error={error}/>
   const props:Props = {state,session,page,from,to,setRange,go,openConsult,mutate,busy,toast}
-  const items=links.filter(p=>(p!=='audit'&&p!=='reports')||session.role!=='staff')
+  const items=links.filter(p=>(p!=='audit'&&p!=='reports'&&p!=='integrations')||session.role!=='staff')
   function link(p:Page,mobile=false) {
     const [title,Icon] = navigation[p]
     const active = p===page || (mobile&&p==='more'&&!bottom.includes(page))
@@ -258,6 +259,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
         :page==='tasks'?<Tasks {...props}/>
         :page==='prep'||page==='shopping'?<Planning {...props}/>
         :page==='reports'?<Reports {...props}/>
+        :page==='integrations'?<Integrations {...props}/>
         :page==='more'? <div className="stack">
           <AlertsPanel state={state} go={go} openConsult={openConsult} compact/>
           <div className="card stack">
