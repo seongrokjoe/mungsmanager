@@ -65,3 +65,47 @@ PC 루프백에서 /phone을 열면 /phone/qr/{index}가 발급하는 PNG를 표
   }
 }
 ```
+
+## 재고 고도화 (계약 v3)
+
+기존 인증, 권한, `revision`과 `requestId` 규칙을 유지한다. 중량은 g, 계산은 C# decimal, 날짜는 한국 날짜 `yyyy-MM-dd`다.
+
+### 손질 손실률과 조리 수율
+
+| 경로와 필드 | 의미 |
+|---|---|
+| POST /api/ingredients · `ingredient.loss` | 손질 손실률은 0~0.9다. 기본값은 0이며 20%는 0.2로 전송한다. |
+| POST /api/recipes · `recipe.yield` | 조리 수율은 0.1~2다. 기본값은 1이며 레시피 버전별로 저장한다. |
+| GET /api/state · `recipeWeights` | `recipeCosts`와 같은 `레시피ID@버전` 키로 1배 완성 예상 중량을 제공한다. 레시피 순중량 합에 수율을 곱한다. 수율은 소요량과 차감량에 영향을 주지 않는다. |
+| GET /api/state · `plan.sheets[]`, 예약·생산의 `completion` | `parts`와 `byMenu`는 기존 순중량이다. `rawParts`는 재료별 원재료 필요량 Part[], `rawByMenu`는 메뉴 순서별 원재료 필요량 Part[][]다. Part는 `{ingredientId, grams}`다. |
+
+레시피의 `parts[].grams`는 손질 후 순중량이다. 배수와 생산 수량을 곱하고 같은 재료를 계량표 안에서 합산한 뒤 `순중량 / (1 - loss)`로 원재료량을 구한다. 손실률이 0이면 기존 값을 그대로 쓴다. 그 외에는 재고 가감 시 정밀도를 유지하도록 소수점 이하 최대 18자리로 반올림한다. 메뉴별 값은 메뉴 단위로 계산하며 차감 기준은 `rawParts`다. 예를 들어 순중량 400g에 손실률 0.2이면 500g이 필요하다.
+
+`plan.needs`, `reserved`, `lowStock`, `earlier`, `stockouts`, 원가와 장보기는 원재료 기준이다. 예약·생산 계획은 레시피 버전을 고정하고 현재 손실률로 소요량만 계산한다. 완료 시 계량표와 원가를 확정한다. 이후 손실률이나 단가를 바꿔도 완료 기록은 유지한다.
+
+### LOT과 재고 변경
+
+`GET /api/state`의 `workshop.lots`는 `StockLot[]`이다. 각 항목은 `{id, ingredientId, remaining, receivedAt, expiresAt, lotNote}`이며 서버가 ID와 입고일 `receivedAt`을 정한다. `remaining`은 현재 잔량이며 소진된 LOT도 이력 확인을 위해 남긴다. 소비기한 `expiresAt`은 없으면 null이다. 재료별로 `stock = 해당 LOT의 remaining 합 + unassigned`를 유지한다. `unassigned`는 서버가 관리하는 미지정 잔량이다. `incoming`은 보유량에 포함하지 않는다.
+
+최상위 `expiring`은 잔량이 양수이고 소비기한이 한국 오늘에서 7일 뒤까지인 LOT을 과거 기한까지 포함해 날짜순으로 반환한다. 조회 기간 `from`, `to`와 무관하다. 기한 경과만으로 자동 폐기하거나 차감을 차단하지 않는다.
+
+`POST /api/stock`은 공통 변경 속성과 `ingredientId`, `kind`, `grams`를 받는다. 선택 문자열 `reason`(사유 100자), `note`(메모 1,000자), `lotNote`(LOT 메모 1,000자)는 생략하면 빈 문자열이다.
+
+| kind | 입력과 처리 |
+|---|---|
+| receive | 입고량으로 새 LOT 하나를 만든다. 선택 필드 `expiresAt`(날짜 또는 null)과 `lotNote`는 입고 전용이다. 입고예정량은 입고량만큼 0까지 줄인다. |
+| discard | 폐기량을 차감한다. 선택 필드 `lotId`를 지정하면 해당 LOT에서만 차감한다. 다른 재료, 없는 LOT 또는 잔량 부족은 400이다. |
+| count | `grams`는 실사 후 총량이다. 감소분은 차감 순서를 따르고 증가분은 실사일에 소비기한 없는 새 LOT으로 기록한다. 차이가 0이어도 이력을 남긴다. 사유 예시는 손질 오차, 입고 누락, 폐기 누락, 기타다. `reason`이 `기타`이면 `note`가 필요하다. 기존 요청은 사유를 생략할 수 있다. |
+| incoming | `grams`로 입고예정 총량을 설정한다. 실제 보유량과 LOT은 유지한다. |
+
+예약·생산 `/complete`, LOT 미지정 폐기, 실사 감소는 소비기한이 빠른 LOT부터 차감한다. 기한이 같으면 입고일 순, 입고일까지 같으면 등록 순이다. 기한 없는 LOT은 기한이 있는 LOT 다음에 사용하고 미지정 잔량은 마지막에 사용한다. 완료 상태, 총량, LOT과 이력을 기존 한 트랜잭션에 저장한다. 재고가 부족하면 전체를 거절하고 동일 요청 재전송은 다시 차감하지 않는다.
+
+### 이동 이력과 이전 데이터
+
+`GET /api/stock/history?ingredientId=chicken&limit=100`은 owner, staff, admin이 조회한다. 재료 ID를 생략하면 전체 재료를 조회한다. 필터 후 최근 요청부터 같은 요청 안에서는 처리 순으로 `StockMovement[]`를 반환한다. `limit`은 1~500이며 기본 100이다. 이력은 전용 경로에서 조회하며 state의 `workshop.stockMovements`는 빈 배열이다.
+
+- 각 행은 `{at, ingredientId, lotId, delta, kind, reason, note, actor, bookingId, batchId, purchaseId}`다. `at`은 한국 시각 `yyyy-MM-ddTHH:mm:ss+09:00`이고 `actor`는 로그인한 작업자 이름이다. 해당 없는 ID는 null이다.
+- `receive`, `consume`(제조 완료), `count`, `discard`의 `delta`는 보유량 증감 g이다. 여러 LOT과 미지정 잔량을 사용하면 각각 한 행이 생긴다. 미지정 잔량은 `lotId`가 null이다. 완료 시 `bookingId` 또는 `batchId`를 남긴다.
+- `incoming`의 `delta`는 입고예정량 증감 g이다. 직접 변경, 모의 구매 승인(`purchaseId` 포함), 입고에 따른 예정량 감소를 각각 기록한다. 재료 등록 시 양수인 초기 보유량과 예정량은 각각 `count`, `incoming`으로 기록한다.
+- 이전 DB는 별도 변환 없이 손실률 0, 수율 1, LOT과 이동 이력은 빈 배열, 기존 보유량 전부를 미지정 잔량으로 읽는다. 이전 완료 건의 원재료량은 저장된 순중량과 같다. 기존 메뉴별 기록이 없으면 `rawByMenu`도 null이다. 재료·레시피 수정 시 새 비율 필드를 생략하면 직전 값을 유지한다.
+- LOT과 누적 이력은 공방 스냅샷에 함께 저장하므로 변경이 쌓이면 DB 용량이 증가한다. `dotnet test -c Release --nologo`로 가상 데이터의 전체 테스트를 실행한다. 두 테스트 프로젝트의 `InventoryTests`에서 이전 DB 읽기, 총량 대조, 중복 완료와 이력 조회를 검증한다.

@@ -66,12 +66,14 @@ var api = app.MapGroup("/api").RequireAuthorization();
 decimal purchaseLimit = Math.Max(0,app.Configuration.GetValue("Purchases:Limit",200_000m));
 api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, string? to) =>
 {
-    var today = Seed.Today.ToString("yyyy-MM-dd");
+    var date = Seed.Today;
+    var today = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     from ??= today;
     to ??= from;
     if (!ValidDate(from) || !ValidDate(to) || string.CompareOrdinal(from,to) > 0)
         return Results.BadRequest(new { message = "조회 기간을 확인해 주세요." });
     var (revision, workshop) = await store.Read();
+    workshop = workshop with { StockMovements = [] };
     var plan = Domain.Calculate(workshop, from, to);
     if (user.IsInRole("staff"))
     {
@@ -90,15 +92,23 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, string? from, str
         };
     }
     var recipeCosts = Domain.RecipeCosts(workshop);
+    var recipeWeights = Domain.RecipeWeights(workshop);
     var earlier = Domain.Forecast(workshop,from,to);
     var reserved = Domain.Reserved(workshop);
     var used = reserved.ToDictionary(r => r.IngredientId, r => r.Grams);
     var lowStock = workshop.Ingredients.Where(i => i.Stock + i.Incoming < i.Safety + used.GetValueOrDefault(i.Id))
         .Select(i => i.Id).ToArray();
-    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, earlier, reserved, lowStock, stockouts=Domain.Stockouts(workshop), role=user.FindFirstValue(ClaimTypes.Role),
+    return Results.Ok(new { revision, today, workshop, plan, recipeCosts, recipeWeights, expiring=Domain.Expiring(workshop,date),
+        earlier, reserved, lowStock, stockouts=Domain.Stockouts(workshop), role=user.FindFirstValue(ClaimTypes.Role),
         purchaseLimit=user.IsInRole("staff")?0:purchaseLimit });
 });
 api.MapGet("/audit", (Store store) => store.Audit()).RequireAuthorization(p => p.RequireRole("owner","admin"));
+api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limit) =>
+{
+    if (limit is < 1 or > 500) throw new ArgumentException("조회 건수는 1~500 사이로 입력해 주세요.");
+    var (_, workshop) = await store.Read();
+    return workshop.StockMovements.Where(m => ingredientId == null || m.IngredientId == ingredientId).Take(limit ?? 100);
+}).RequireAuthorization(p => p.RequireRole("owner","staff","admin"));
 
 foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel",
@@ -121,7 +131,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
             var result = await store.Change(revision, key.GetString()!, actor, path, body,
                 workshop => action.StartsWith("consultations", StringComparison.Ordinal) ? Consultations.Change(workshop,path,body,actor,summarizer) : action.StartsWith("purchases", StringComparison.Ordinal)
                     ? Purchasing.Change(workshop,path,body,actor,purchaseLimit)
-                    : Domain.Apply(workshop,path,body));
+                    : Domain.Apply(workshop,path,body,actor));
             return Results.Ok(new { revision = result });
         }
         catch (InvalidOperationException ex) { return Results.Conflict(new { message = ex.Message }); }

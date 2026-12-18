@@ -13,9 +13,7 @@ public static partial class Domain
         AllowDuplicateProperties = false
     };
 
-    private record StockChange(string IngredientId, string Kind, decimal Grams, string Note = "");
-
-    public static Workshop Apply(Workshop w, string action, JsonElement payload)
+    public static Workshop Apply(Workshop w, string action, JsonElement payload, string actor = "시스템")
     {
         Require(payload.ValueKind == JsonValueKind.Object, "요청 형식을 확인해 주세요.");
 
@@ -36,16 +34,17 @@ public static partial class Domain
 
         var next = action.Split('/') switch
         {
-            ["ingredients"] => SaveIngredient(w, Read<Ingredient>("ingredient")),
-            ["stock"] => Stock(w, Read<StockChange>()),
+            ["ingredients"] => SaveIngredient(w, Read<Ingredient>("ingredient"),
+                payload.GetProperty("ingredient").TryGetProperty("loss", out _), actor),
+            ["stock"] => Stock(w, Read<StockChange>(), actor),
             ["dogs"] => SaveDog(w, Read<Dog>("dog")),
-            ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe")),
+            ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe"), payload.GetProperty("recipe").TryGetProperty("yield", out _)),
             ["bookings"] => SaveBooking(w, Read<Booking>("booking")),
             ["batches"] => SaveBatch(w, Read<Batch>("batch")),
-            ["bookings", var id, "cancel"] => CloseBooking(w, id, false),
-            ["bookings", var id, "complete"] => CloseBooking(w, id, true),
-            ["batches", var id, "cancel"] => CloseBatch(w, id, false),
-            ["batches", var id, "complete"] => CloseBatch(w, id, true),
+            ["bookings", var id, "cancel"] => CloseBooking(w, id, false, actor),
+            ["bookings", var id, "complete"] => CloseBooking(w, id, true, actor),
+            ["batches", var id, "cancel"] => CloseBatch(w, id, false, actor),
+            ["batches", var id, "complete"] => CloseBatch(w, id, true, actor),
             _ => throw new ArgumentException("지원하지 않는 작업이에요.")
         };
 
@@ -87,9 +86,10 @@ public static partial class Domain
     private static List<T> Put<T>(List<T> list, T? previous, T item) where T : class =>
         previous is null ? [..list, item] : list.Select(x => ReferenceEquals(x, previous) ? item : x).ToList();
 
-    private static Workshop SaveIngredient(Workshop w, Ingredient i)
+    private static Workshop SaveIngredient(Workshop w, Ingredient i, bool hasLoss, string actor)
     {
         var old = Previous(w.Ingredients, i.Id, x => x.Id);
+        Require(i.Loss is >= 0 and <= 0.9m, "손질 손실률은 0 이상 0.9 이하로 입력해 주세요.");
         var name = Text(i.Name, "재료명");
         if (old != null && old.Name != name)
             Require(!w.Recipes.Any(r => r.Parts.Any(p => p.IngredientId == old.Id))
@@ -103,6 +103,8 @@ public static partial class Domain
         var saved = i with
         {
             Id = Id(i.Id), Name = name,
+            Loss = hasLoss ? i.Loss : old?.Loss ?? 0,
+            Unassigned = old?.Unassigned ?? i.Stock,
             Stock = old?.Stock ?? Measure(i.Stock, "보유량", true),
             Incoming = old?.Incoming ?? Measure(i.Incoming, "입고 예정량", true),
             Safety = Measure(i.Safety, "안전재고", true),
@@ -110,26 +112,12 @@ public static partial class Domain
             Supplier = Text(i.Supplier, "구매처", optional: true),
             Storage = Text(i.Storage, "보관 방법", optional: true)
         };
-        return w with { Ingredients = Put(w.Ingredients, old, saved) };
-    }
-
-    private static Workshop Stock(Workshop w, StockChange input)
-    {
-        var i = Previous(w.Ingredients, input.IngredientId, x => x.Id)
-            ?? throw new ArgumentException("재료를 선택해 주세요.");
-        Text(input.Note, "메모", 1000, true);
-        var grams = Measure(input.Grams, "수량", input.Kind is "count" or "incoming");
-        var saved = input.Kind switch
-        {
-            "receive" => i with { Stock = i.Stock + grams, Incoming = Math.Max(0, i.Incoming - grams) },
-            "count" => i with { Stock = grams },
-            "incoming" => i with { Incoming = grams },
-            "discard" => i with { Stock = i.Stock - grams },
-            _ => throw new ArgumentException("재고 처리 방법을 선택해 주세요.")
-        };
-        Require(saved.Stock >= 0, $"{i.Name} 보유량을 초과해 폐기할 수 없어요.");
-        Require(saved.Stock <= 100_000_000, $"{i.Name} 보유량이 너무 많아요. 단위를 확인해 주세요.");
-        return w with { Ingredients = Put(w.Ingredients, i, saved) };
+        var next = w with { Ingredients = Put(w.Ingredients, old, saved) };
+        if (old != null) return next;
+        var ledger = new Ledger(next, actor);
+        if (saved.Stock > 0) ledger.Record(saved.Id, null, saved.Stock, "count", "최초 등록");
+        if (saved.Incoming > 0) ledger.Record(saved.Id, null, saved.Incoming, "incoming", "최초 등록");
+        return ledger.Finish();
     }
 
     private static Workshop SaveDog(Workshop w, Dog dog)
@@ -145,9 +133,10 @@ public static partial class Domain
         return w with { Dogs = Put(w.Dogs, old, saved) };
     }
 
-    private static Workshop SaveRecipe(Workshop w, Recipe recipe)
+    private static Workshop SaveRecipe(Workshop w, Recipe recipe, bool hasYield)
     {
         var old = Previous(w.Recipes.OrderByDescending(x => x.Version), recipe.Id, x => x.Id);
+        Require(recipe.Yield is >= 0.1m and <= 2, "조리 수율은 0.1 이상 2 이하로 입력해 주세요.");
         Require(old == null || old.Version == recipe.Version, "최신 버전의 레시피를 열고 수정해 주세요.");
         Require(recipe.Parts.Count > 0, "레시피에 재료를 한 가지 이상 넣어 주세요.");
         var ids = new HashSet<string>();
@@ -161,6 +150,7 @@ public static partial class Domain
         var saved = recipe with
         {
             Id = Id(recipe.Id), Version = (old?.Version ?? 0) + 1,
+            Yield = hasYield ? recipe.Yield : old?.Yield ?? 1,
             Name = Text(recipe.Name, "레시피명"), Method = Text(recipe.Method, "조리 방법", 10_000, true)
         };
         return w with { Recipes = [..w.Recipes, saved] };
@@ -220,33 +210,23 @@ public static partial class Domain
         return w with { Batches = Put(w.Batches, old, saved) };
     }
 
-    private static Workshop CloseBooking(Workshop w, string id, bool complete)
+    private static Workshop CloseBooking(Workshop w, string id, bool complete, string actor)
     {
         var b = Previous(w.Bookings, id, x => x.Id) ?? throw new ArgumentException("예약을 선택해 주세요.");
         CheckPlanned(b.Status);
         var sheet = complete ? new Kitchen(w).Weigh(b) : null;
         var saved = b with { Status = complete ? "completed" : "cancelled", Completion = sheet };
-        return w with { Bookings = Put(w.Bookings, b, saved), Ingredients = Consume(w, sheet) };
+        var next = w with { Bookings = Put(w.Bookings, b, saved) };
+        return sheet == null ? next : Consume(next, sheet, actor, bookingId: id);
     }
 
-    private static Workshop CloseBatch(Workshop w, string id, bool complete)
+    private static Workshop CloseBatch(Workshop w, string id, bool complete, string actor)
     {
         var b = Previous(w.Batches, id, x => x.Id) ?? throw new ArgumentException("생산 일정을 선택해 주세요.");
         CheckPlanned(b.Status);
         var sheet = complete ? new Kitchen(w).Weigh(b) : null;
         var saved = b with { Status = complete ? "completed" : "cancelled", Completion = sheet };
-        return w with { Batches = Put(w.Batches, b, saved), Ingredients = Consume(w, sheet) };
-    }
-
-    private static List<Ingredient> Consume(Workshop w, Sheet? sheet)
-    {
-        if (sheet == null) return w.Ingredients;
-        var grams = sheet.Parts.ToDictionary(p => p.IngredientId, p => p.Grams);
-        return w.Ingredients.Select(i =>
-        {
-            var stock = i.Stock - grams.GetValueOrDefault(i.Id);
-            Require(stock >= 0, $"{i.Name} 재고가 {-stock:0.######}g 부족해요. 먼저 입고를 처리해 주세요.");
-            return i with { Stock = stock };
-        }).ToList();
+        var next = w with { Batches = Put(w.Batches, b, saved) };
+        return sheet == null ? next : Consume(next, sheet, actor, batchId: id);
     }
 }

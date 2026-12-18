@@ -26,6 +26,9 @@ public static partial class Domain
         return w.Recipes.ToDictionary(r => $"{r.Id}@{r.Version}", kitchen.Cost);
     }
 
+    public static Dictionary<string, decimal> RecipeWeights(Workshop w) =>
+        w.Recipes.ToDictionary(r => $"{r.Id}@{r.Version}", r => r.Parts.Sum(p => p.Grams) * r.Yield);
+
     // 수업과 판매 생산 모두 같은 계량 규칙을 사용한다.
     // 완료된 건은 계량표만 열람할 수 있고 앞으로의 소요량에 포함하지 않는다.
     public static Plan Calculate(Workshop w, string from, string to)
@@ -44,7 +47,7 @@ public static partial class Domain
             sheets.Add(sheet);
             if (status != "planned") return;
             cost += sheet.Cost;
-            foreach (var part in sheet.Parts)
+            foreach (var part in sheet.RawParts)
                 totals[part.IngredientId] = totals.GetValueOrDefault(part.IngredientId) + part.Grams;
         }
 
@@ -91,8 +94,15 @@ public static partial class Domain
             recipes[(m.RecipeId, m.Version)].Parts
                 .Select(part => part with { Grams = part.Grams * m.Scale * quantity });
 
+        private Part Raw(Part part)
+        {
+            var loss = ingredients[part.IngredientId].Loss;
+            // 반복 소수도 보유량 상한(1억 g)까지 더하고 뺄 때 자릿수를 잃지 않도록 한다.
+            return loss == 0 ? part : part with { Grams = decimal.Round(part.Grams / (1 - loss), 18) };
+        }
+
         public IEnumerable<Part> Parts(List<Menu> menus, int quantity) =>
-            menus.SelectMany(m => Scale(m, quantity));
+            Merge(menus.SelectMany(m => Scale(m, quantity))).Select(Raw);
 
         public Sheet Weigh(Booking b) => Weigh(b.Id, b.Menus, 1, dogs[b.DogId].Avoid);
         public Sheet Weigh(Batch b) => Weigh(b.Id, b.Menus, b.Quantity, []);
@@ -103,16 +113,21 @@ public static partial class Domain
         {
             var byMenu = menus.Select(m => Scale(m, quantity).ToList()).ToList();
             var parts = Merge(byMenu.SelectMany(menu => menu));
+            var raw = parts.Select(Raw).ToList();
             List<string> warnings = [];
             decimal cost = 0;
-            foreach (var part in parts)
+            foreach (var part in raw)
             {
                 var ingredient = ingredients[part.IngredientId];
                 cost += part.Grams * ingredient.PackPrice / ingredient.PackGrams;
                 if (avoid.Contains(ingredient.Id)) warnings.Add(ingredient.Name);
             }
             // 단가를 먼저 반올림하지 않고 계량표 한 건의 합계만 원 단위로 반올림한다.
-            return new(id, parts, decimal.Round(cost, 0, MidpointRounding.AwayFromZero), warnings, byMenu);
+            return new(id, parts, decimal.Round(cost, 0, MidpointRounding.AwayFromZero), warnings, byMenu)
+            {
+                RawParts = raw,
+                RawByMenu = byMenu.Select(menu => menu.Select(Raw).ToList()).ToList()
+            };
         }
     }
 

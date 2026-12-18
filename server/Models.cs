@@ -1,8 +1,14 @@
 namespace Mungs;
 
-public record Ingredient(string Id, string Name, decimal Stock, decimal Safety, decimal Incoming, decimal PackGrams, decimal PackPrice, string Supplier, string Storage);
+public record Ingredient(string Id, string Name, decimal Stock, decimal Safety, decimal Incoming, decimal PackGrams, decimal PackPrice, string Supplier, string Storage, decimal Loss = 0)
+{
+    public decimal Unassigned { get; init; } = Stock;
+}
+public record StockLot(string Id, string IngredientId, decimal Remaining, string ReceivedAt, string? ExpiresAt, string LotNote);
+public record StockMovement(string At, string IngredientId, string? LotId, decimal Delta, string Kind,
+    string Reason, string Note, string Actor, string? BookingId = null, string? BatchId = null, string? PurchaseId = null);
 public record Part(string IngredientId, decimal Grams);
-public record Recipe(string Id, int Version, string Name, string Method, List<Part> Parts);
+public record Recipe(string Id, int Version, string Name, string Method, List<Part> Parts, decimal Yield = 1);
 public record Dog(string Id, string Owner, string Name, string Breed, decimal Weight, List<string> Avoid, string Note);
 public record Menu(string RecipeId, int Version, decimal Scale);
 public record Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt, decimal? PreviousWeight = null);
@@ -14,7 +20,14 @@ public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<
     public List<Purchase> Purchases { get; init; } = [];
     public List<Consultation> Consultations { get; init; } = [];
     public List<WeightLog> WeightLogs { get; init; } = [];
+    public List<StockLot> Lots { get; init; } = [];
+    public List<StockMovement> StockMovements { get; init; } = [];
 }
-public record Sheet(string Id, List<Part> Parts, decimal Cost, List<string> Warnings, List<List<Part>>? ByMenu = null);
+public record Sheet(string Id, List<Part> Parts, decimal Cost, List<string> Warnings, List<List<Part>>? ByMenu = null)
+{
+    // 이전 완료 기록은 순중량 그대로 차감했다.
+    public List<Part> RawParts { get; init; } = Parts;
+    public List<List<Part>>? RawByMenu { get; init; } = ByMenu;
+}
 public record Need(string IngredientId, decimal Classes, decimal Production, decimal Required, decimal Shortage, int Packs, decimal Amount);
 public record Plan(List<Sheet> Sheets, List<Need> Needs, decimal Cost, decimal Amount);
