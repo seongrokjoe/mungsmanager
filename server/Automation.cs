@@ -31,7 +31,7 @@ public static class AutomationSetup
     }
 }
 
-// 요약과 내부 확인 업무만 처리한다. 재고 변경이나 주문은 실행하지 않는다.
+// 공방 자동 업무와 가상 연동을 한 주기에서 처리한다.
 internal sealed class WorkshopWorker : BackgroundService
 {
     private const int MaxAttempts = 3;
@@ -45,13 +45,14 @@ internal sealed class WorkshopWorker : BackgroundService
     private readonly object gate = new();
     private readonly SemaphoreSlim taskWrite = new(1, 1);
     private readonly bool tasksEnabled;
+    private readonly IntegrationSync? integrations;
     private (DateOnly Day, int Revision)? lastScan;
     private DateTimeOffset heartbeat;
     private int generation;
     internal int? ActiveGeneration { get { lock (gate) return journal.State.Paused ? null : generation; } }
 
     public WorkshopWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<WorkshopWorker> logger,
-        IConfiguration config, IWebHostEnvironment host)
+        IConfiguration config, IWebHostEnvironment host, IntegrationSync integrations)
     {
         this.scopes = scopes;
         this.clock = clock;
@@ -61,6 +62,7 @@ internal sealed class WorkshopWorker : BackgroundService
         journal = new AutomationJournal(directory, heartbeat, logger);
         var settings = config.GetSection("Automation");
         tasksEnabled = settings.GetValue("TasksEnabled", true);
+        if (config.GetValue("Integrations:Enabled", true)) this.integrations = integrations;
         briefing = TimeOnly.ParseExact(settings["BriefingTime"] ?? "07:00", "HH:mm", CultureInfo.InvariantCulture);
         prep = TimeOnly.ParseExact(settings["PrepTime"] ?? "18:00", "HH:mm", CultureInfo.InvariantCulture);
         interval = TimeSpan.FromSeconds(Math.Clamp(settings.GetValue("PollSeconds", 15), 1, 300));
@@ -113,6 +115,16 @@ internal sealed class WorkshopWorker : BackgroundService
             cycle = generation;
         }
         var time = TimeOnly.FromDateTime(local);
+        if (integrations != null)
+        {
+            await taskWrite.WaitAsync(stop);
+            try
+            {
+                if (ActiveGeneration != cycle) return;
+                await integrations.Run(stop);
+            }
+            finally { taskWrite.Release(); }
+        }
         if (tasksEnabled)
         {
             try { await CreateTasks(day, cycle, stop); }

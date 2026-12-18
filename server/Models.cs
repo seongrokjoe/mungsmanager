@@ -39,6 +39,11 @@ public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<
     public List<FinishedLot> FinishedLots { get; init; } = [];
     public List<Shipment> Shipments { get; init; } = [];
     public string? MockOrderMonth { get; init; }
+    public List<CommerceOrder> CommerceOrders { get; init; } = [];
+    public List<CommerceCommand> PendingCommerce { get; init; } = [];
+    public DateTimeOffset? CommerceCursor { get; init; }
+    public List<CalendarLink> CalendarLinks { get; init; } = [];
+    public DateTimeOffset? CalendarCursor { get; init; }
 }
 public record Sheet(string Id, List<Part> Parts, decimal Cost, List<string> Warnings, List<List<Part>>? ByMenu = null)
 {

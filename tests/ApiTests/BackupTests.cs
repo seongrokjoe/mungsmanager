@@ -42,6 +42,7 @@ public sealed class BackupTests : IDisposable
                 ["ConnectionStrings:Postgres"] = "",
                 ["Automation:BackupEnabled"] = automatic.ToString(),
                 ["Automation:TasksEnabled"] = "false",
+                ["Integrations:Enabled"] = "false",
                 ["Automation:BackupTime"] = "22:01",
                 ["Automation:PollSeconds"] = "1",
                 ["Logging:LogLevel:Default"] = "Critical"

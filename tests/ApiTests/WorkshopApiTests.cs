@@ -20,7 +20,7 @@ public sealed partial class WorkshopApiTests : IDisposable
     private record Session(string Role, string Name);
     private record Entry(DateTime At, string Actor, string Action, int Revision);
 
-    private sealed class App(string path, TimeProvider? clock = null, bool autoTasks = false) : WebApplicationFactory<Program>
+    private sealed class App(string path, TimeProvider? clock = null, bool autoTasks = false, bool integrations = false) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -36,6 +36,7 @@ public sealed partial class WorkshopApiTests : IDisposable
                     ["Automation:PollSeconds"] = "1",
                     // 수동 요청 테스트는 초기 revision을 고정한다. 자동 생성 테스트에서는 실제 워커를 켠다.
                     ["Automation:TasksEnabled"] = autoTasks.ToString(),
+                    ["Integrations:Enabled"] = integrations.ToString(),
                     ["Automation:BackupEnabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Critical"
                 }));
