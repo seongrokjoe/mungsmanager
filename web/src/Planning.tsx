@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { ArrowRight, CheckCircle2, ChevronDown, ClipboardCopy, Printer, ShoppingBasket, Store } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ClipboardCopy, Printer, ShoppingBasket, Store, Truck } from 'lucide-react'
 import type { Part, Props, Sheet, Workshop } from './types'
+import type { CatalogPlan, PurchaseLine } from './catalogTypes'
 import { Modal, Period, grams, shortDate, won } from './ui'
 import { menuText, recipeFor, statusText } from './Bookings'
 import PurchaseQueue from './PurchaseQueue'
@@ -18,15 +19,37 @@ function Shopping(props:Props) {
   const {state:{plan,workshop:w,earlier},from,to,session,go,toast,setRange}=props
   const [manual,show]=useState(false)
   const prices=session.role!=='staff'
-  const shopping=plan.needs.filter(n=>n.packs>0)
-  const supplier=(id:string)=>ingredient(w,id).supplier||'구매처 미지정'
-  const stores=[...new Set(shopping.map(n=>supplier(n.ingredientId)))]
-  const groups=stores.map(name=>({name,items:shopping.filter(n=>supplier(n.ingredientId)===name)}))
-  const text=['Mungs 장보기 · '+from+(from===to?'':' ~ '+to),...groups.flatMap(g=>[
-    '['+g.name+']',...g.items.map(n=>{
-      const i=ingredient(w,n.ingredientId)
-      return i.name+' '+grams(i.packGrams)+' × '+n.packs+'팩'+(prices?' · '+won(n.amount):'')
-    })]),...(prices?['구매 예상액 '+won(plan.amount)+' (배송비 제외)']:[])].join('\n')
+  const v7Plan=plan as CatalogPlan
+  const needByIngredient=new Map(plan.needs.map(n=>[n.ingredientId,n]))
+  const purchaseLines: PurchaseLine[] = v7Plan.purchaseLines ?? plan.needs.filter(n=>n.packs>0).map(n=>{
+    const i=ingredient(w,n.ingredientId)
+    return {ingredientId:n.ingredientId,supplier:i.supplier,name:i.name,packGrams:i.packGrams,packPrice:i.packPrice,packs:n.packs,subtotal:n.amount}
+  })
+  const supplierTotals=prices?(v7Plan.supplierTotals??[]):[]
+  const supplierTotalMap=new Map(supplierTotals.map(t=>[t.supplier||'구매처 미지정',t]))
+  const unavailable=v7Plan.unavailable??[]
+  const supplierName=(s:string)=>s||'구매처 미지정'
+  const stores=[...new Set(purchaseLines.map(l=>supplierName(l.supplier)))]
+  const groups=stores.map(name=>({
+    name,
+    items:purchaseLines.filter(l=>supplierName(l.supplier)===name),
+    total:supplierTotalMap.get(name)
+  }))
+  const text=[
+    'Mungs 장보기 · '+from+(from===to?'':' ~ '+to),
+    ...groups.flatMap(g=>[
+      '['+g.name+']'+(prices&&g.total?' ('+g.total.reason+')':''),
+      ...g.items.map(l=>{
+        const i=ingredient(w,l.ingredientId)
+        const itemLabel=l.name&&l.name!==i.name?`${i.name} (${l.name})`:i.name
+        const sub=l.subtotal??l.packPrice*l.packs
+        return itemLabel+' '+grams(l.packGrams)+' × '+l.packs+'팩'+(prices?' · '+won(sub):'')
+      }),
+      ...(prices&&g.total?['  소계 '+won(g.total.subtotal)+' · 배송비 '+(g.total.shippingFee>0?won(g.total.shippingFee):'무료')+' → '+won(g.total.amount)]:[])
+    ]),
+    ...(unavailable.length?['[구매 불가]',...unavailable.map(u=>ingredient(w,u.ingredientId).name+' · '+u.reason)]:[]),
+    ...(prices&&purchaseLines.length?['구매 예상액 '+won(plan.amount)+' (배송비 포함)']:[])
+  ].join('\n')
   async function copy() {
     try {await navigator.clipboard.writeText(text);toast('목록을 복사했어요.')}
     catch {show(true)}
@@ -40,32 +63,75 @@ function Shopping(props:Props) {
       <button className="btn no-print" onClick={()=>setRange(earlier.from,to)}>{shortDate(earlier.from)}부터 합산하기</button>
     </div>}
     <div className="card plan-summary between wrap">
-      <div><p>구매 필요 · {shopping.length}종</p>
-        <h2>{prices?won(plan.amount):stores.length+'곳'} <small>{prices?'예상 결제액':'구매처'}</small></h2>
+      <div><p>구매 필요 · {purchaseLines.length}종{unavailable.length>0?` (구매 불가 ${unavailable.length}종)`:''}</p>
+        <h2>{prices?won(plan.amount):stores.length+'곳'} <small>{prices?'예상 결제액 (배송비 포함)':'구매처'}</small></h2>
       </div>
-      {!!shopping.length&&<div className="row no-print">
+      {!!(purchaseLines.length||unavailable.length)&&<div className="row no-print">
         <button className="btn" onClick={copy}><ClipboardCopy size={17}/>목록 복사</button>
         <button className="icon-btn desktop-print" onClick={()=>window.print()} aria-label="장보기 인쇄"><Printer size={18}/></button>
       </div>}
     </div>
-    <p className="small muted">선택 기간의 예정 수업과 생산에 안전재고를 더하고 보유량 및 입고 예정량을 뺐어요. 배송비는 제외한 금액이며 실제 주문은 진행되지 않아요.</p>
-    {!shopping.length&&<p className="card row"><CheckCircle2/>추가로 구매할 재료가 없어요.</p>}
+    <p className="small muted">선택 기간의 예정 수업과 생산에 안전재고를 더하고 보유량 및 입고 예정량을 뺐어요. {prices?'구매처별 배송비와 무료배송 조건을 반영한 예상 결제액이며 실제 주문은 진행되지 않아요.':'실제 주문은 진행되지 않아요.'}</p>
+    {unavailable.length>0&&<section className="card stack" aria-label="품절 또는 구매 불가 재료">
+      <div className="between wrap">
+        <h2 className="row" style={{color:'var(--clay)'}}><AlertTriangle size={19}/>구매 불가 재료 {unavailable.length}종</h2>
+        {prices&&<button className="btn small no-print" onClick={()=>go('catalog')}>구매처·가격에서 확인<ArrowRight size={15}/></button>}
+      </div>
+      <div className="stack">
+        {unavailable.map(u=>{
+          const i=ingredient(w,u.ingredientId)
+          const need=needByIngredient.get(u.ingredientId)
+          return <div key={u.ingredientId} className="warning between wrap">
+            <div>
+              <strong>{i.name}</strong>
+              <div className="small">{u.reason}</div>
+            </div>
+            {need&&<strong className="tabular">{grams(need.shortage)} 부족</strong>}
+          </div>
+        })}
+      </div>
+    </section>}
+    {!purchaseLines.length&&!unavailable.length&&<p className="card row"><CheckCircle2/>추가로 구매할 재료가 없어요.</p>}
     <div className="grid">
       {groups.map(group=><section className="card" key={group.name}>
-        <h2 className="row store"><Store size={20}/>{group.name}</h2>
-        {group.items.map(n=>{
-          const i=ingredient(w,n.ingredientId)
-          return <div className="shopping-line" key={i.id}>
-            <div className="between"><h3>{i.name}</h3><strong>{grams(i.packGrams)} × {n.packs}팩</strong></div>
-            <div className="between"><span className="low">{grams(n.shortage)} 부족</span>{prices&&<b>{won(n.amount)}</b>}</div>
-            <p className="small muted">필요 {grams(n.required)} · 안전 {grams(i.safety)}<br/>보유 {grams(i.stock)} · 입고 예정 {grams(i.incoming)}</p>
+        <div className="between wrap">
+          <h2 className="row store"><Store size={20}/>{group.name}</h2>
+          {prices&&group.total&&<span className={'pill '+(group.total.shippingFee===0?'':'warn')}>
+            <Truck size={13}/>{group.total.shippingFee===0?'무료배송':`배송비 ${won(group.total.shippingFee)}`}
+          </span>}
+        </div>
+        {prices&&group.total&&<div className="notice" style={{marginTop:'10px'}}>
+          <div className="between wrap tabular">
+            <span>상품 소계 {won(group.total.subtotal)}</span>
+            <strong>합계 {won(group.total.amount)}</strong>
+          </div>
+          <div className="small">{group.total.reason}</div>
+        </div>}
+        {group.items.map(l=>{
+          const i=ingredient(w,l.ingredientId)
+          const need=needByIngredient.get(l.ingredientId)
+          const sub=l.subtotal??l.packPrice*l.packs
+          return <div className="shopping-line" key={l.productId??i.id}>
+            <div className="between">
+              <h3>{i.name}{l.name&&l.name!==i.name&&<small className="muted"> · {l.name}</small>}</h3>
+              <strong>{grams(l.packGrams)} × {l.packs}팩</strong>
+            </div>
+            <div className="between">
+              <span className="low">{need?grams(need.shortage)+' 부족':''}</span>
+              {prices&&<b>{won(sub)}</b>}
+            </div>
+            {l.reason&&<p className="small muted">{l.reason}{l.leadDays&&l.leadDays>0?` · 배송 약 ${l.leadDays}일`:''}</p>}
+            {need&&<p className="small muted">필요 {grams(need.required)} · 안전 {grams(i.safety)}<br/>보유 {grams(i.stock)} · 입고 예정 {grams(i.incoming)}</p>}
           </div>
         })}
       </section>)}
     </div>
     <PurchaseQueue {...props}/>
-    <div className="row wrap no-print"><button className="btn" onClick={()=>go('stock')}>재고 관리에서 입고하기<ArrowRight size={17}/></button>
-      <button className="btn" onClick={()=>go('prep')}>준비표 확인</button></div>
+    <div className="row wrap no-print">
+      <button className="btn" onClick={()=>go('inventory')}>LOT·소비기한에서 입고하기<ArrowRight size={17}/></button>
+      {prices&&<button className="btn" onClick={()=>go('catalog')}>구매처·가격 관리</button>}
+      <button className="btn" onClick={()=>go('prep')}>준비표 확인</button>
+    </div>
     {manual&&<Modal title="장보기 목록" onClose={()=>show(false)}><div className="stack">
       <p>아래 내용을 길게 눌러 복사하세요.</p><textarea rows={10} readOnly value={text} onFocus={e=>e.target.select()}/>
     </div></Modal>}

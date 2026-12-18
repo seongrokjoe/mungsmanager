@@ -27,7 +27,7 @@ export interface State {
   earlier:{from:string;count:number;shortages:Part[]} | null
 }
 export interface Session { role: 'owner' | 'staff' | 'admin'; name: string }
-export type Page = 'home'|'calendar'|'bookings'|'consult'|'prep'|'shopping'|'stock'|'inventory'|'tasks'|'recipes'|'dogs'|'production'|'orders'|'integrations'|'reports'|'audit'|'assistant'|'install'|'more'
+export type Page = 'home'|'calendar'|'bookings'|'consult'|'prep'|'shopping'|'stock'|'inventory'|'tasks'|'recipes'|'dogs'|'production'|'orders'|'integrations'|'reports'|'audit'|'assistant'|'install'|'catalog'|'more'
 export interface Props {
   page: Page
   state: State
