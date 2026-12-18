@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.HttpOverrides;
 using Mungs;
 
 if (BackupSetup.TryCommand(args)) return;
-var builder = WebApplication.CreateBuilder(args);
+if (await StoreTransfer.TryCommand(args)) return;
+var builder = WebApplication.CreateBuilder(Deployment.Options(args));
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 128 * 1024);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
@@ -17,8 +19,11 @@ AutomationSetup.AddAutomation(builder);
 IntegrationSetup.AddIntegrations(builder);
 BackupSetup.AddBackup(builder);
 var app = builder.Build();
+var access = new LoginAccess(app.Environment, app.Configuration, app.Services.GetRequiredService<TimeProvider>());
 StoreSetup.InitStore(app, Seed.Create(Domain.KoreanDay(app.Services.GetRequiredService<TimeProvider>())));
 
+if (access.Production)
+    app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto });
 app.Use(async (context, next) =>
 {
     var request = context.Request;
@@ -59,7 +64,9 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
-AuthSetup.MapAuth(app);
+AuthSetup.MapAuth(app, access);
+app.MapGet("/api/health", (WorkshopDb db, CancellationToken token) =>
+    Deployment.Health(db, access.Production, token)).AllowAnonymous();
 Assistant.Map(app);
 AutomationSetup.MapAutomation(app);
 MockSetup.MapMock(app);

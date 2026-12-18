@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -8,27 +9,23 @@ namespace Mungs;
 
 public static class AuthSetup
 {
-    private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    private static string Scheme(bool production) =>
+        production ? "MungsProduction" : CookieAuthenticationDefaults.AuthenticationScheme;
 
-    // Demo identities for the synthetic workshop. Replace before using real records.
-    private static readonly Dictionary<string, (string Name, string Pin)> Accounts = new()
-    {
-        ["owner"] = ("대표", "1111"),
-        ["staff"] = ("직원", "2222"),
-        ["admin"] = ("관리자", "3333")
-    };
-
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private record Login(string? Role, string? Pin);
 
     public static void AddAuth(WebApplicationBuilder builder)
     {
-        builder.Services.AddAuthentication(Scheme).AddCookie(options =>
+        var production = builder.Environment.IsProduction();
+        var scheme = Scheme(production);
+        builder.Services.AddAuthentication(scheme).AddCookie(scheme, options =>
         {
-            options.Cookie.Name = "mungs.demo";
+            options.Cookie.Name = production ? "mungs.production" : "mungs.demo";
             options.Cookie.Path = "/api";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.Cookie.SecurePolicy = production ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             options.ExpireTimeSpan = TimeSpan.FromHours(12);
             options.SlidingExpiration = false;
             options.Events.OnRedirectToLogin = context =>
@@ -55,23 +52,31 @@ public static class AuthSetup
         });
     }
 
-    public static void MapAuth(WebApplication app)
+    public static void MapAuth(WebApplication app, LoginAccess access)
     {
         app.UseRateLimiter();
         app.MapPost("/api/login", async (Login login, HttpContext context) =>
         {
-            if (login.Role is null || !Accounts.TryGetValue(login.Role, out var account) ||
-                account.Pin != login.Pin)
+            var result = access.Check(context.Connection.RemoteIpAddress?.ToString() ?? "local", login.Role, login.Pin);
+            if (result == LoginResult.Blocked)
+            {
+                context.Response.Headers.RetryAfter = "60";
+                return Results.Json(new { message = "로그인 실패가 반복됐습니다. 1분 후 다시 시도해 주세요." }, statusCode: 429);
+            }
+            if (result != LoginResult.Success)
                 return Results.Json(new { message = "계정과 PIN을 확인해 주세요." }, statusCode: 401);
 
+            var role = login.Role!;
+            var name = access.Name(role);
+            var scheme = Scheme(access.Production);
             var identity = new ClaimsIdentity(
             [
-                new Claim(ClaimTypes.NameIdentifier, login.Role),
-                new Claim(ClaimTypes.Role, login.Role),
-                new Claim(ClaimTypes.Name, account.Name)
-            ], Scheme);
-            await context.SignInAsync(Scheme, new ClaimsPrincipal(identity));
-            return Results.Ok(new { role = login.Role, name = account.Name });
+                new Claim(ClaimTypes.NameIdentifier, role),
+                new Claim(ClaimTypes.Role, role),
+                new Claim(ClaimTypes.Name, name)
+            ], scheme);
+            await context.SignInAsync(scheme, new ClaimsPrincipal(identity));
+            return Results.Ok(new { role, name });
         }).AllowAnonymous().RequireRateLimiting("login");
 
         app.MapGet("/api/session", (ClaimsPrincipal user) => Results.Ok(new
@@ -82,7 +87,7 @@ public static class AuthSetup
 
         app.MapPost("/api/logout", async (HttpContext context) =>
         {
-            await context.SignOutAsync(Scheme);
+            await context.SignOutAsync(Scheme(access.Production));
             return Results.Ok(new { });
         }).RequireAuthorization();
     }

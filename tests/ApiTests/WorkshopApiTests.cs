@@ -26,7 +26,7 @@ public sealed partial class WorkshopApiTests : IDisposable
         {
             if (clock != null)
                 builder.ConfigureServices(services => services.AddSingleton(clock));
-            builder.UseEnvironment("Production").ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+            builder.UseEnvironment("Trial").ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["MUNGS_DATA_DIR"] = path,
