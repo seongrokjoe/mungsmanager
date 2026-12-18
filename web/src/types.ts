@@ -5,13 +5,18 @@ export interface Dog { id: string; owner: string; name: string; breed: string; w
 export interface Menu { recipeId: string; version: number; scale: number }
 export type Status = 'planned' | 'completed' | 'cancelled'
 export interface Booking { id: string; date: string; time: string; dogId: string; staff: string; note: string; status: Status; menus: Menu[] }
-export interface Batch { id: string; date: string; name: string; quantity: number; status: Status; menus: Menu[] }
+export interface Batch { id: string; date: string; name: string; quantity: number; status: Status; menus: Menu[]; productId?: string | null }
+export interface SalesProduct { id: string; name: string; price: number; menus: Menu[]; active: boolean }
+export interface ProductionTarget { productId: string; month: string; quantity: number }
+export interface FinishedLot { id: string; productId?: string | null; productName: string; producedAt: string; quantity: number; remaining: number; expiresAt?: string | null; batchId: string }
+export interface ShipmentLine { lotId: string; quantity: number }
+export interface Shipment { orderId: string; productId: string; shippedAt: string; unitPrice: number; lines: ShipmentLine[] }
 export interface Purchase {
   id:string; from:string; to:string; actor:string; status:'ApprovalRequired'|'Completed'|'Cancelled'
   lines:{ingredientId:string;supplier:string;packGrams:number;packPrice:number;packs:number}[]
   amount:number; decidedBy:string|null
 }
-export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[] }
+export interface Workshop { ingredients: Ingredient[]; recipes: Recipe[]; dogs: Dog[]; bookings: Booking[]; batches: Batch[]; purchases:Purchase[]; products?: SalesProduct[]; productionTargets?: ProductionTarget[]; finishedLots?: FinishedLot[]; shipments?: Shipment[]; mockOrderMonth?: string | null }
 export interface Sheet { id: string; parts: Part[]; cost: number; warnings: string[]; byMenu?: Part[][] | null; rawParts?: Part[]; rawByMenu?: Part[][] | null }
 export interface Need { ingredientId: string; classes: number; production: number; required: number; shortage: number; packs: number; amount: number }
 export interface Plan { sheets: Sheet[]; needs: Need[]; cost: number; amount: number }
@@ -22,7 +27,7 @@ export interface State {
   earlier:{from:string;count:number;shortages:Part[]} | null
 }
 export interface Session { role: 'owner' | 'staff' | 'admin'; name: string }
-export type Page = 'home'|'calendar'|'bookings'|'consult'|'prep'|'shopping'|'stock'|'inventory'|'tasks'|'recipes'|'dogs'|'production'|'orders'|'audit'|'assistant'|'more'
+export type Page = 'home'|'calendar'|'bookings'|'consult'|'prep'|'shopping'|'stock'|'inventory'|'tasks'|'recipes'|'dogs'|'production'|'orders'|'reports'|'audit'|'assistant'|'more'
 export interface Props {
   page: Page
   state: State

@@ -59,6 +59,8 @@
 .mg-list li:first-child { padding-top: 0 }
 .mg-list li:last-child { padding-bottom: 0; border-bottom: 0 }
 .mg-list li > span:last-child { text-align: right }
+.mg-list li.mg-order-row { align-items: center }
+.mg-order-actions { justify-content: flex-end; gap: 8px }
 
 .mg-preserve { white-space: pre-line; line-height: 1.65 }
 .mg-line { display: flex; align-items: center; flex-wrap: wrap; gap: 7px }

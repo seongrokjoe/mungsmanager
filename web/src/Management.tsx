@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowDownToLine, ClipboardCheck, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, ChevronLeft, ChevronRight, ClipboardCheck, Pencil, Plus, Search, Target, Trash2 } from 'lucide-react'
 import { Modal, Period, grams, shortDate, won } from './ui'
-import type { Props, Dog, Ingredient, Recipe, Batch, Workshop, Menu } from './types'
+import type { Props, Dog, Ingredient, Recipe, Batch, Workshop, Menu, SalesProduct } from './types'
 import Assistant from './Assistant'
 import Orders from './Orders'
 import './management.css'
@@ -12,7 +12,7 @@ export default function Management(p:Props) {
     p.page==='recipes' ? <Recipes {...p}/> :
     p.page==='dogs' ? <Customers {...p}/> :
     p.page==='production' ? <Production {...p}/> :
-    p.page==='orders' ? <Orders revision={p.state.revision}/> :
+    p.page==='orders' ? <Orders {...p}/> :
     p.page==='audit' ? <Audit revision={p.state.revision}/> : <Assistant {...p}/>
   }</div>
 }
@@ -169,75 +169,298 @@ function recipeName(w:Workshop,m:Menu){
   return w.recipes.find(r=>r.id===m.recipeId&&r.version===m.version)?.name
 }
 
+interface ProductMonth {
+  productId: string | null; name: string; target: number; planned: number; completed: number
+  ordered: number; cancelled: number; shipped: number; open: number; stock: number; available: number; legacyShipped: number
+}
+interface MonthlyProduction { month: string; products: ProductMonth[] }
+
+function shiftMonth(ym: string, delta: number) {
+  const [y, m] = ym.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+function formatMonth(ym: string) {
+  const [y, m] = ym.split('-').map(Number)
+  return `${y}년 ${m}월`
+}
+
 function Production(p:Props){
   const w=p.state.workshop
+  const manager=p.session.role!=='staff'
+  const products=w.products??[]
+  const finishedLots=w.finishedLots??[]
+  const activeProducts=products.filter(pr=>pr.active)
+  const [tab,setTab]=useState<'schedule'|'monthly'|'products'>('schedule')
+  const [month,setMonth]=useState(()=>p.state.today.slice(0,7))
+  const [monthly,setMonthly]=useState<MonthlyProduction>()
+  const [monthlyErr,setMonthlyErr]=useState(false)
+  const [onlyRemainingLots,setOnlyRemainingLots]=useState(true)
   const [edit,setEdit]=useState<Batch>()
   const [closing,close]=useState<{b:Batch;action:'complete'|'cancel'}>()
+  const [expiresAt,setExpiresAt]=useState('')
+  const [prodEdit,setProdEdit]=useState<SalesProduct>()
+  const [targetEdit,setTargetEdit]=useState<{productId:string;name:string;month:string;quantity:number}>()
+
+  useEffect(()=>{
+    if(tab!=='monthly') return
+    const controller=new AbortController()
+    setMonthlyErr(false)
+    fetch('/api/production/monthly?month='+encodeURIComponent(month),{signal:controller.signal})
+      .then(r=>{if(!r.ok) throw Error();return r.json()})
+      .then(setMonthly)
+      .catch(()=>{if(!controller.signal.aborted) setMonthlyErr(true)})
+    return ()=>controller.abort()
+  },[tab,month,p.state.revision])
+
   const items=w.batches.filter(b=>b.date>=p.from&&b.date<=p.to).sort((a,b)=>a.date.localeCompare(b.date))
   const count=(status:Batch['status'])=>items.filter(b=>b.status===status).reduce((n,b)=>n+b.quantity,0)
   const latest=current(w)
   const options=w.recipes.filter(r=>latest.includes(r)||edit?.menus.some(m=>m.recipeId===r.id&&m.version===r.version))
+  const prodOptions=w.recipes.filter(r=>latest.includes(r)||prodEdit?.menus.some(m=>m.recipeId===r.id&&m.version===r.version))
+  const visibleLots=[...finishedLots]
+    .filter(l=>!onlyRemainingLots||l.remaining>0)
+    .sort((a,b)=>b.producedAt.localeCompare(a.producedAt))
+
+  const openNewBatch=()=>{
+    const first=activeProducts[0]
+    if(first) setEdit({id:'',date:p.from,name:first.name,quantity:1,status:'planned',productId:first.id,menus:first.menus})
+    else setEdit({id:'',date:p.from,name:'',quantity:1,status:'planned',productId:'',menus:[{recipeId:latest[0].id,version:latest[0].version,scale:1}]})
+  }
+  const selectedBatchProduct=edit?.productId?products.find(pr=>pr.id===edit.productId):undefined
+  const selectableProducts=products.filter(pr=>pr.active||pr.id===edit?.productId)
+
   return <>
-    <Period from={p.from} to={p.to} today={p.state.today} setRange={p.setRange}/>
     <div className="between wrap">
-      <h3>예정 {count('planned')}개 · 완료 {count('completed')}개</h3>
-      <button className="btn primary" onClick={()=>setEdit({id:'',date:p.from,name:'',quantity:1,status:'planned',menus:[{recipeId:latest[0].id,version:latest[0].version,scale:1}]})}><Plus size={17}/>생산 등록</button>
+      <div className="segments">
+        <button className={tab==='schedule'?'selected':''} onClick={()=>setTab('schedule')}>생산 일정</button>
+        <button className={tab==='monthly'?'selected':''} onClick={()=>setTab('monthly')}>월별 현황</button>
+        <button className={tab==='products'?'selected':''} onClick={()=>setTab('products')}>판매 제품</button>
+      </div>
+      {tab==='schedule'&&<button className="btn primary" onClick={openNewBatch}><Plus size={17}/>생산 등록</button>}
+      {tab==='products'&&manager&&<button className="btn primary" onClick={()=>setProdEdit({id:'',name:'',price:0,active:true,menus:[{recipeId:latest[0].id,version:latest[0].version,scale:1}]})}><Plus size={17}/>제품 등록</button>}
     </div>
-    <div className="grid">{!items.length&&empty}{items.map(b=>{
-      const sheet=p.state.plan.sheets.find(s=>s.id===b.id)
-      return <section key={b.id} className="card stack">
-        <div className="between"><span className="muted small">{shortDate(b.date)}</span><span className="pill">{{planned:'생산 예정',completed:'생산 완료',cancelled:'취소'}[b.status]}</span></div>
-        <div className="between"><h3>{b.name} · {b.quantity}개</h3>{b.status==='planned'&&<button className="icon-btn" aria-label={b.name+' 수정'} onClick={()=>setEdit(b)}><Pencil size={17}/></button>}</div>
-        <p className="small muted">개당 {b.menus.map(m=>recipeName(w,m)+' v'+m.version+' × '+m.scale).join(', ')}</p>
-        {sheet&&<>
-          <ul className="mg-list">{sheet.parts.map(part=><li key={part.ingredientId}><span>{w.ingredients.find(i=>i.id===part.ingredientId)?.name}</span><b>{grams(part.grams)}</b></li>)}</ul>
-          {p.session.role!=='staff'&&<div className="between"><span>총 재료비</span><b>{won(sheet.cost)}</b></div>}
-        </>}
-        {b.status==='planned'&&<div className="row">
-          <button className="btn" onClick={()=>close({b,action:'cancel'})}>계획 취소</button>
-          <button className="btn primary" onClick={()=>close({b,action:'complete'})}>생산 완료</button>
-        </div>}
+
+    {tab==='schedule'&&<>
+      <Period from={p.from} to={p.to} today={p.state.today} setRange={p.setRange}/>
+      <div className="between wrap">
+        <h3 className="tabular">예정 {count('planned')}개 · 완료 {count('completed')}개</h3>
+        <span className="small muted">기간 내 생산 일정</span>
+      </div>
+      <div className="grid">{!items.length&&empty}{items.map(b=>{
+        const sheet=p.state.plan.sheets.find(s=>s.id===b.id)
+        return <section key={b.id} className="card stack">
+          <div className="between wrap"><span className="muted small tabular">{shortDate(b.date)}</span><span className="pill">{{planned:'생산 예정',completed:'생산 완료',cancelled:'취소'}[b.status]}</span></div>
+          <div className="between"><h3>{b.name} · {b.quantity}개</h3>{b.status==='planned'&&<button className="icon-btn" aria-label={b.name+' 수정'} onClick={()=>setEdit({...b,productId:b.productId??''})}><Pencil size={17}/></button>}</div>
+          <p className="small muted">개당 {b.menus.map(m=>recipeName(w,m)+' v'+m.version+' × '+m.scale).join(', ')}</p>
+          {sheet&&<>
+            <ul className="mg-list">{sheet.parts.map(part=><li key={part.ingredientId}><span>{w.ingredients.find(i=>i.id===part.ingredientId)?.name}</span><b>{grams(part.grams)}</b></li>)}</ul>
+            {manager&&<div className="between"><span>총 재료비</span><b className="tabular">{won(sheet.cost)}</b></div>}
+          </>}
+          {b.status==='planned'&&<div className="row">
+            <button className="btn block" onClick={()=>{setExpiresAt('');close({b,action:'cancel'})}}>계획 취소</button>
+            <button className="btn primary block" onClick={()=>{setExpiresAt('');close({b,action:'complete'})}}>생산 완료</button>
+          </div>}
+        </section>
+      })}</div>
+
+      <section className="card stack">
+        <div className="between wrap">
+          <div>
+            <h2>완제품 LOT</h2>
+            <p className="small muted">생산 완료 시 생성되며 가상 출고 시 생산일 순으로 차감해요.</p>
+          </div>
+          <button type="button" className={'filter-chip'+(onlyRemainingLots?' active':'')} aria-pressed={onlyRemainingLots} onClick={()=>setOnlyRemainingLots(v=>!v)}>잔량 있는 LOT만</button>
+        </div>
+        {!visibleLots.length?<p className="muted small">표시할 완제품 LOT이 없어요.</p>:
+        <ul className="mg-list">{visibleLots.map(lot=>{
+          const expired=Boolean(lot.expiresAt&&lot.expiresAt<p.state.today&&lot.remaining>0)
+          return <li key={lot.id}>
+            <div>
+              <div className="mg-line">
+                <b>{lot.productName}</b>
+                <span className={'pill '+(expired?'warn':lot.remaining>0?'':'demo')}>{expired?'기한 경과':lot.remaining>0?'보유 중':'소진'}</span>
+              </div>
+              <small className="muted tabular">생산일 {lot.producedAt} · 소비기한 {lot.expiresAt||'미지정'}</small>
+            </div>
+            <span className="tabular"><b>{lot.remaining}</b> / {lot.quantity}개</span>
+          </li>
+        })}</ul>}
       </section>
-    })}</div>
+    </>}
+
+    {tab==='monthly'&&<>
+      <div className="period">
+        <div className="row">
+          <button className="icon-btn" aria-label="이전 달" onClick={()=>setMonth(m=>shiftMonth(m,-1))}><ChevronLeft/></button>
+          <span className="date-btn row">{formatMonth(month)}</span>
+          <button className="icon-btn" aria-label="다음 달" onClick={()=>setMonth(m=>shiftMonth(m,1))}><ChevronRight/></button>
+        </div>
+        <button className="btn small" onClick={()=>setMonth(p.state.today.slice(0,7))}>이번 달</button>
+      </div>
+      {monthlyErr?<p className="warning">월별 생산 현황을 불러오지 못했어요.</p>:!monthly?<p className="muted">월별 현황을 불러오는 중…</p>:
+      !monthly.products.length?empty:
+      <div className="grid">{monthly.products.map(row=><section key={row.productId??row.name} className="card stack">
+        <div className="between wrap">
+          <div className="mg-line">
+            <h3>{row.name}</h3>
+            <span className={'pill '+(row.available<0?'warn':'')}>{row.available<0?`부족 ${Math.abs(row.available)}개`:`판매 가능 ${row.available}개`}</span>
+          </div>
+          {manager&&row.productId&&<button className="btn small" onClick={()=>setTargetEdit({productId:row.productId!,name:row.name,month,quantity:row.target})}><Target size={15}/>목표 설정</button>}
+        </div>
+        <div className="mg-data">
+          <div><span>월 목표</span><b>{row.target}개</b></div>
+          <div><span>완제품 재고</span><b>{row.stock}개</b></div>
+          <div><span>판매 가능</span><b className={row.available<0?'mg-low':''}>{row.available}개</b></div>
+        </div>
+        <ul className="mg-list">
+          <li><span>생산 예정 / 완료</span><b>{row.planned}개 / {row.completed}개</b></li>
+          <li><span>주문 / 취소</span><b>{row.ordered}개 / {row.cancelled}개</b></li>
+          <li><span>출고 완료</span><b>{row.shipped}개{row.legacyShipped>0?` (기존 ${row.legacyShipped}개 포함)`:''}</b></li>
+          <li><span>미출고</span><b className={row.open>0?'mg-low':''}>{row.open}개</b></li>
+        </ul>
+      </section>)}</div>}
+    </>}
+
+    {tab==='products'&&<>
+      <p className="small muted">판매 제품을 등록하면 생산 계획과 월별 목표, 모의 출고 및 월간 리포트가 자동으로 연결돼요.</p>
+      <div className="grid">{!products.length?empty:products.map(pr=>{
+        const curTarget=(w.productionTargets??[]).find(t=>t.productId===pr.id&&t.month===month)?.quantity??0
+        return <section key={pr.id} className="card stack">
+          <div className="between wrap">
+            <div className="mg-line">
+              <h3>{pr.name}</h3>
+              <span className={'pill '+(pr.active?'':'demo')}>{pr.active?'활성':'비활성'}</span>
+            </div>
+            {manager&&<button className="icon-btn" aria-label={pr.name+' 수정'} onClick={()=>setProdEdit(pr)}><Pencil size={17}/></button>}
+          </div>
+          {manager&&<div className="between small"><span className="muted">판매가</span><b className="tabular">{won(pr.price)}</b></div>}
+          <p className="small muted">1개 구성 · {pr.menus.map(m=>recipeName(w,m)+' v'+m.version+' × '+m.scale).join(', ')}</p>
+          {manager&&<div className="between wrap mg-details">
+            <span className="small muted tabular">{formatMonth(month)} 목표 · {curTarget}개</span>
+            <button className="btn small" onClick={()=>setTargetEdit({productId:pr.id,name:pr.name,month,quantity:curTarget})}><Target size={15}/>목표 설정</button>
+          </div>}
+        </section>
+      })}</div>
+    </>}
+
     {closing&&<Modal title={closing.action==='complete'?'생산을 완료할까요?':'계획을 취소할까요?'} onClose={()=>close(undefined)}>
       <div className="stack">
         <h3>{closing.b.name} · {closing.b.quantity}개</h3>
-        <p>{closing.action==='complete'?'필요한 원재료를 보유 재고에서 차감합니다. 완료 후에는 되돌릴 수 없어요.':'예정 사용량과 장보기 목록에서 제외합니다.'}</p>
+        <p>{closing.action==='complete'?'필요한 원재료를 보유 재고에서 차감하고 완제품 LOT을 생성해요. 완료 후에는 되돌릴 수 없어요.':'예정 사용량과 장보기 목록에서 제외합니다.'}</p>
+        {closing.action==='complete'&&<>
+          <label className="field">완제품 소비기한 (선택)
+            <input type="date" min={closing.b.date} value={expiresAt} onChange={e=>setExpiresAt(e.target.value)}/>
+          </label>
+          <p className="small muted">비워두면 소비기한 미지정으로 기록해요. 생산일({closing.b.date}) 이후 날짜만 지정할 수 있어요.</p>
+        </>}
         <button className={'btn '+(closing.action==='complete'?'primary':'danger')} disabled={p.busy} onClick={async()=>{
-          if(await p.mutate('/api/batches/'+closing.b.id+'/'+closing.action,{},'생산 상태를 저장했어요.')) close(undefined)
+          const body=closing.action==='complete'&&expiresAt?{expiresAt}:{}
+          if(await p.mutate('/api/batches/'+closing.b.id+'/'+closing.action,body,closing.action==='complete'?'생산을 완료하고 완제품 LOT을 기록했어요.':'생산 계획을 취소했어요.')) close(undefined)
         }}>{closing.action==='complete'?'완료하고 재고 차감':'생산 계획 취소'}</button>
       </div>
     </Modal>}
+
     {edit&&<Modal title={edit.id?'생산 계획 수정':'생산 등록'} onClose={()=>setEdit(undefined)}>
       <form className="stack" onSubmit={async e=>{
         e.preventDefault()
         const f=new FormData(e.currentTarget)
-        const batch={...edit,date:field(f,'date'),name:field(f,'name'),quantity:Number(f.get('quantity')),menus:edit.menus.map((m,n)=>({...m,scale:Number(f.get('scale'+n))}))}
+        const date=field(f,'date')
+        const quantity=Number(f.get('quantity'))
+        const batch=edit.productId
+          ? {id:edit.id,date,quantity,status:'planned',productId:edit.productId}
+          : {...edit,productId:null,date,name:field(f,'name'),quantity,menus:edit.menus.map((m,n)=>({...m,scale:Number(f.get('scale'+n))}))}
         if(await p.mutate('/api/batches',{batch},'생산 계획을 저장했어요.')){
           setEdit(undefined)
-          if(batch.date<p.from||batch.date>p.to) p.setRange(batch.date)
+          if(date<p.from||date>p.to) p.setRange(date)
         }
       }}>
-        <TextField label="제품명" name="name" value={edit.name}/>
-        <label className="field">생산일<input type="date" required name="date" defaultValue={edit.date}/></label>
-        <Quantity name="quantity" label="생산 수량 (개)" step="1" min={1} value={edit.quantity}/>
-        <b>한 개에 들어가는 레시피와 배수</b>
-        {edit.menus.map((m,n)=><div key={m.recipeId} className="mg-part">
-          <select aria-label="생산 레시피" value={m.recipeId+'@'+m.version} onChange={e=>{
-            const r=options.find(r=>r.id+'@'+r.version===e.target.value)!
-            const scale=Number(new FormData(e.currentTarget.form!).get('scale'+n))
-            setEdit({...edit,menus:edit.menus.map(x=>x===m?{recipeId:r.id,version:r.version,scale}:x)})
+        {selectableProducts.length>0&&<label className="field">판매 제품
+          <select value={edit.productId??''} onChange={e=>{
+            const pid=e.target.value
+            const pr=products.find(x=>x.id===pid)
+            if(pr) setEdit({...edit,productId:pr.id,name:pr.name,menus:pr.menus})
+            else setEdit({...edit,productId:'',menus:edit.menus.length?edit.menus:[{recipeId:latest[0].id,version:latest[0].version,scale:1}]})
           }}>
-            {options.filter(r=>!edit.menus.some(x=>x!==m&&x.recipeId===r.id)).map(r=><option key={r.id+'@'+r.version} value={r.id+'@'+r.version}>{r.name} v{r.version}</option>)}
+            {selectableProducts.map(pr=><option key={pr.id} value={pr.id}>{pr.name}{pr.active?'':' (비활성)'}</option>)}
+            <option value="">직접 구성 (비연결)</option>
           </select>
-          <input aria-label="한 개당 배수" type="number" inputMode="decimal" min="0.001" step="0.001" name={'scale'+n} required defaultValue={m.scale}/>
-          <button className="icon-btn" type="button" aria-label="레시피 빼기" disabled={edit.menus.length===1} onClick={()=>setEdit({...edit,menus:edit.menus.filter(x=>x!==m)})}><Trash2 size={16}/></button>
-        </div>)}
-        <button className="btn" type="button" disabled={edit.menus.length>=latest.length} onClick={()=>{
-          const next=latest.find(r=>!edit.menus.some(m=>m.recipeId===r.id))
-          if(next) setEdit({...edit,menus:[...edit.menus,{recipeId:next.id,version:next.version,scale:1}]})
-        }}>레시피 추가</button>
+        </label>}
+        {selectedBatchProduct&&<p className="notice">개당 구성 · {(edit.id&&edit.menus.length?edit.menus:selectedBatchProduct.menus).map(m=>recipeName(w,m)+' v'+m.version+' × '+m.scale).join(', ')}</p>}
+        {!edit.productId&&<TextField label="제품명" name="name" value={edit.name}/>}
+        <div className="mg-fields">
+          <label className="field">생산일<input type="date" required name="date" defaultValue={edit.date}/></label>
+          <Quantity name="quantity" label="생산 수량 (개)" step="1" min={1} value={edit.quantity}/>
+        </div>
+        {!edit.productId&&<>
+          <b>한 개에 들어가는 레시피와 배수</b>
+          {edit.menus.map((m,n)=><div key={m.recipeId} className="mg-part">
+            <select aria-label="생산 레시피" value={m.recipeId+'@'+m.version} onChange={e=>{
+              const r=options.find(r=>r.id+'@'+r.version===e.target.value)!
+              const scale=Number(new FormData(e.currentTarget.form!).get('scale'+n))
+              setEdit({...edit,menus:edit.menus.map(x=>x===m?{recipeId:r.id,version:r.version,scale}:x)})
+            }}>
+              {options.filter(r=>!edit.menus.some(x=>x!==m&&x.recipeId===r.id)).map(r=><option key={r.id+'@'+r.version} value={r.id+'@'+r.version}>{r.name} v{r.version}</option>)}
+            </select>
+            <input aria-label="한 개당 배수" type="number" inputMode="decimal" min="0.001" step="0.001" name={'scale'+n} required defaultValue={m.scale}/>
+            <button className="icon-btn" type="button" aria-label="레시피 빼기" disabled={edit.menus.length===1} onClick={()=>setEdit({...edit,menus:edit.menus.filter(x=>x!==m)})}><Trash2 size={16}/></button>
+          </div>)}
+          <button className="btn" type="button" disabled={edit.menus.length>=latest.length} onClick={()=>{
+            const next=latest.find(r=>!edit.menus.some(m=>m.recipeId===r.id))
+            if(next) setEdit({...edit,menus:[...edit.menus,{recipeId:next.id,version:next.version,scale:1}]})
+          }}>레시피 추가</button>
+        </>}
         <button className="btn primary" disabled={p.busy}>계획 저장</button>
+      </form>
+    </Modal>}
+
+    {prodEdit&&<Modal title={prodEdit.id?'판매 제품 수정':'판매 제품 등록'} onClose={()=>setProdEdit(undefined)}>
+      <form className="stack" onSubmit={async e=>{
+        e.preventDefault()
+        const f=new FormData(e.currentTarget)
+        const product={
+          id:prodEdit.id,
+          name:field(f,'name'),
+          price:Number(f.get('price')),
+          active:f.get('active')==='on',
+          menus:prodEdit.menus.map((m,n)=>({...m,scale:Number(f.get('pscale'+n))}))
+        }
+        if(await p.mutate('/api/products',{product},'판매 제품을 저장했어요.')) setProdEdit(undefined)
+      }}>
+        <TextField label="제품명" name="name" value={prodEdit.name}/>
+        {prodEdit.id&&<p className="small muted">생산이나 가상 주문에 이미 사용한 제품명은 변경할 수 없어요.</p>}
+        <Quantity name="price" label="판매가 (원)" step="1" min={0} max={1000000000} value={prodEdit.price}/>
+        <label className="mg-choice"><input type="checkbox" name="active" defaultChecked={prodEdit.active}/>활성 제품 (신규 생산 등록에 표시)</label>
+        <b>1개 구성 레시피와 배수</b>
+        {prodEdit.menus.map((m,n)=><div key={m.recipeId} className="mg-part">
+          <select aria-label="제품 구성 레시피" value={m.recipeId+'@'+m.version} onChange={e=>{
+            const r=prodOptions.find(r=>r.id+'@'+r.version===e.target.value)!
+            const scale=Number(new FormData(e.currentTarget.form!).get('pscale'+n))
+            setProdEdit({...prodEdit,menus:prodEdit.menus.map(x=>x===m?{recipeId:r.id,version:r.version,scale}:x)})
+          }}>
+            {prodOptions.filter(r=>!prodEdit.menus.some(x=>x!==m&&x.recipeId===r.id)).map(r=><option key={r.id+'@'+r.version} value={r.id+'@'+r.version}>{r.name} v{r.version}</option>)}
+          </select>
+          <input aria-label="1개당 배수" type="number" inputMode="decimal" min="0.001" step="0.001" name={'pscale'+n} required defaultValue={m.scale}/>
+          <button className="icon-btn" type="button" aria-label="레시피 빼기" disabled={prodEdit.menus.length===1} onClick={()=>setProdEdit({...prodEdit,menus:prodEdit.menus.filter(x=>x!==m)})}><Trash2 size={16}/></button>
+        </div>)}
+        <button className="btn" type="button" disabled={prodEdit.menus.length>=latest.length} onClick={()=>{
+          const next=latest.find(r=>!prodEdit.menus.some(m=>m.recipeId===r.id))
+          if(next) setProdEdit({...prodEdit,menus:[...prodEdit.menus,{recipeId:next.id,version:next.version,scale:1}]})
+        }}><Plus size={16}/>레시피 추가</button>
+        <button className="btn primary" disabled={p.busy}>제품 저장</button>
+      </form>
+    </Modal>}
+
+    {targetEdit&&<Modal title="월 생산 목표 설정" onClose={()=>setTargetEdit(undefined)}>
+      <form className="stack" onSubmit={async e=>{
+        e.preventDefault()
+        const f=new FormData(e.currentTarget)
+        const target={productId:targetEdit.productId,month:targetEdit.month,quantity:Number(f.get('quantity'))}
+        if(await p.mutate('/api/production/targets',{target},'월 생산 목표를 저장했어요.')) setTargetEdit(undefined)
+      }}>
+        <p className="notice">{targetEdit.name} · {formatMonth(targetEdit.month)}</p>
+        <Quantity name="quantity" label="월 목표 수량 (개)" step="1" min={0} value={targetEdit.quantity}/>
+        <button className="btn primary" disabled={p.busy}>목표 저장</button>
       </form>
     </Modal>}
   </>
