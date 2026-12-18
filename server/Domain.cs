@@ -102,12 +102,12 @@ public static partial class Domain
         public IEnumerable<Part> Parts(List<Menu> menus, int quantity) =>
             Merge(menus.SelectMany(m => Scale(m, quantity))).Select(Raw);
 
-        public Sheet Weigh(Booking b) => Weigh(b.Id, b.Menus, 1, dogs[b.DogId].Avoid);
-        public Sheet Weigh(Batch b) => Weigh(b.Id, b.Menus, b.Quantity, []);
+        public Sheet Weigh(Booking b) => Weigh(b.Id, b.Menus, 1, dogs[b.DogId]);
+        public Sheet Weigh(Batch b) => Weigh(b.Id, b.Menus, b.Quantity);
         public decimal Cost(Recipe recipe) =>
-            Weigh(recipe.Id, [new(recipe.Id, recipe.Version, 1)], 1, []).Cost;
+            Weigh(recipe.Id, [new(recipe.Id, recipe.Version, 1)], 1).Cost;
 
-        private Sheet Weigh(string id, List<Menu> menus, int quantity, List<string> avoid)
+        private Sheet Weigh(string id, List<Menu> menus, int quantity, Dog? dog = null)
         {
             var byMenu = menus.Select(m => Scale(m, quantity).ToList()).ToList();
             var parts = Merge(byMenu.SelectMany(menu => menu));
@@ -118,8 +118,10 @@ public static partial class Domain
             {
                 var ingredient = ingredients[part.IngredientId];
                 cost += part.Grams * ingredient.PackPrice / ingredient.PackGrams;
-                if (avoid.Contains(ingredient.Id)) warnings.Add(ingredient.Name);
+                if (dog?.Allergies.Contains(ingredient.Id) == true) warnings.Add($"알레르기 · {ingredient.Name}");
+                else if (dog?.Avoid.Contains(ingredient.Id) == true) warnings.Add(ingredient.Name);
             }
+            if (!string.IsNullOrWhiteSpace(dog?.MedicalNote)) warnings.Add("질환 메모 확인 필요");
             // 단가를 먼저 반올림하지 않고 계량표 한 건의 합계만 원 단위로 반올림한다.
             return new(id, parts, decimal.Round(cost, 0, MidpointRounding.AwayFromZero), warnings, byMenu)
             {
