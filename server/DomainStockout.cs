@@ -11,6 +11,8 @@ public static partial class Domain
             .Select(b => (b.Date, Parts: kitchen.Parts(b.Menus, 1)))
             .Concat(w.Batches.Where(b => b.Status == "planned")
                 .Select(b => (b.Date, Parts: kitchen.Parts(b.Menus, b.Quantity))))
+            .Concat(w.ProductionRuns.Where(r => r.Status == "planned")
+                .Select(r => (Date: r.StartDate, Parts: kitchen.Parts(r.Menus, 1))))
             .GroupBy(b => b.Date)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => (Date: g.Key, Parts: Merge(g.SelectMany(b => b.Parts))))

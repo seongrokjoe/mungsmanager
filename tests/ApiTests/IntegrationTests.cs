@@ -35,6 +35,7 @@ public sealed partial class WorkshopApiTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["Commerce:ReadOnly"] = "false",
             ["Integrations:Capacity"] = capacity.ToString(), ["Integrations:RefillPerSecond"] = "1",
             ["Integrations:PageSize"] = pageSize.ToString(), ["Integrations:OverlapSeconds"] = "60"
         }).Build();

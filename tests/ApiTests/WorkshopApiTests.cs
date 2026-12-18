@@ -20,10 +20,16 @@ public sealed partial class WorkshopApiTests : IDisposable
     private record Session(string Role, string Name);
     private record Entry(DateTime At, string Actor, string Action, int Revision);
 
-    private sealed class App(string path, TimeProvider? clock = null, bool autoTasks = false, bool integrations = false) : WebApplicationFactory<Program>
+    private sealed class App(string path, TimeProvider? clock = null, bool autoTasks = false, bool integrations = false,
+        bool legacy = true) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            if (legacy)
+            {
+                builder.ConfigureServices(services => services.AddSingleton<Func<DateOnly, Workshop>>(LegacySeed.Create));
+                builder.UseSetting("Commerce:ReadOnly", "false");
+            }
             if (clock != null)
                 builder.ConfigureServices(services => services.AddSingleton(clock));
             builder.UseEnvironment("Trial").ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
@@ -55,6 +61,8 @@ public sealed partial class WorkshopApiTests : IDisposable
         // Test databases are created directly in this unique, empty directory.
         foreach (var file in directory.GetFiles("mungs.db*")) file.Delete();
         foreach (var file in directory.GetFiles("automation.json*")) file.Delete();
+        var recordings = new DirectoryInfo(Path.Combine(directory.FullName, "recordings"));
+        if (recordings.Exists) recordings.Delete(recursive: true);
         directory.Delete();
     }
 

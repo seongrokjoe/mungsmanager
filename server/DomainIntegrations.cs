@@ -16,6 +16,36 @@ public static partial class Domain
         return orders.Values.OrderBy(o => o.Id, StringComparer.Ordinal).ToList();
     }
 
+    public static CommerceOrder StaffOrder(CommerceOrder order)
+    {
+        var name = order.OrdererName;
+        return order with
+        {
+            OrdererName = name switch
+            {
+                null => null, { Length: <= 1 } => "*", { Length: 2 } => name[0] + "*",
+                _ => name[0] + new string('*', name.Length - 2) + name[^1]
+            },
+            OrdererPhone = null, Amount = 0
+        };
+    }
+
+    private static string? MaskOrderPhone(string? phone)
+    {
+        if (phone == null) return null;
+        var digits = new string(phone.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length >= 7 ? $"010-****-{digits[^4..]}" : null;
+    }
+
+    private static string? OrderRegion(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return null;
+        var parts = address.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var area = parts.TakeWhile(s => s.All(char.IsLetter) && s[^1] is '시' or '도' or '구' or '군')
+            .Take(3).ToArray();
+        return area.Length == 0 ? null : string.Join(" ", area);
+    }
+
     private record InvoiceInput(string Carrier, string TrackingNumber);
 
     public static Workshop CommerceAction(Workshop w, string path, JsonElement body, DateTimeOffset now)
@@ -71,6 +101,10 @@ public static partial class Domain
             w = Ship(w, next.Id, day);
         }
         next = next with { ChangedAt = local, Carrier = next.Carrier ?? prior?.Carrier,
+            OrderedAt = (next.OrderedAt ?? prior?.OrderedAt)?.ToOffset(TimeSpan.FromHours(9)),
+            OrdererName = next.OrdererName ?? prior?.OrdererName, Amount = next.Amount ?? prior?.Amount,
+            OrdererPhone = MaskOrderPhone(next.OrdererPhone ?? prior?.OrdererPhone),
+            ShippingRegion = OrderRegion(next.ShippingRegion ?? prior?.ShippingRegion),
             TrackingNumber = next.TrackingNumber ?? prior?.TrackingNumber };
         if (next.Status == "반품완료" && prior?.Status != "반품완료")
             w = Review(w, "return", next.Id, "반품 재입고 여부 확인", $"{next.Id} · {next.Product} {next.Quantity}개 재입고 여부를 결정해 주세요.", day);

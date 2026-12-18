@@ -41,18 +41,31 @@ public static partial class Domain
         };
     }
 
-    private static Workshop SaveProduct(Workshop w, SalesProduct product)
+    private record ProductInput(string Id, string Name, decimal Price, List<Menu>? Menus = null,
+        bool Active = true, string? RecipeId = null, int? UnitsPerBatch = null);
+
+    private static Workshop SaveProduct(Workshop w, ProductInput product)
     {
         var old = Previous(w.Products, product.Id, p => p.Id);
         var name = Text(product.Name, "제품명");
         Require(!w.Products.Any(p => p.Id != product.Id && p.Name == name), "이미 등록한 제품명이에요.");
         if (old != null && old.Name != name)
-            Require(!w.Batches.Any(b => b.ProductId == old.Id) && !CurrentOrders(w).Any(o => o.Product == old.Name),
+            Require(!w.Batches.Any(b => b.ProductId == old.Id) && !CurrentOrders(w).Any(o => o.Product == old.Name)
+                && !w.ProductionRuns.Any(r => r.Items.Any(i => i.ProductId == old.Id)),
                 "생산이나 주문에 사용한 제품명은 변경할 수 없어요.");
         Require(product.Price is >= 0 and <= 1_000_000_000 && decimal.Truncate(product.Price) == product.Price,
             "판매가는 0원 이상 10억 원 이하의 정수로 입력해 주세요.");
-        CheckMenus(w, product.Menus, old?.Menus);
-        var saved = product with { Id = Id(product.Id), Name = name };
+        if (product.Menus != null) CheckMenus(w, product.Menus, old?.Menus);
+        var menus = product.Menus ?? old?.Menus;
+        var recipe = w.Recipes.Where(r => r.Id == product.RecipeId).MaxBy(r => r.Version);
+        if (product.Menus == null || product.RecipeId != null || product.UnitsPerBatch != null)
+        {
+            Require(recipe != null && product.UnitsPerBatch is >= 1 and <= 100000,
+                "레시피와 1배당 생산 개수(1~100000)를 확인해 주세요.");
+            menus ??= [new(recipe!.Id, recipe.Version, 1m / product.UnitsPerBatch!.Value)];
+        }
+        var saved = new SalesProduct(Id(product.Id), name, product.Price, menus!, product.Active);
+        if (recipe != null) saved = saved with { RecipeId = recipe.Id, UnitsPerBatch = product.UnitsPerBatch };
         return LinkProducts(w with { Products = Put(w.Products, old, saved) });
     }
 

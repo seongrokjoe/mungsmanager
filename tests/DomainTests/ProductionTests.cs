@@ -12,7 +12,7 @@ public class ProductionTests : Fixtures
     [Fact]
     public void TargetsAndLatestOrdersNeverReserveIngredientsOrDuplicateProduction()
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         var before = Domain.Reserved(w);
         var target = new ProductionTarget("ball-pack", "2026-12", 30);
         w = Apply(w, "production/targets", new { target });
@@ -58,7 +58,7 @@ public class ProductionTests : Fixtures
     [Fact]
     public void InvalidProductsAndTargetsCannotAlterCatalogOrPlans()
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         var product = w.Products[0];
         foreach (var invalid in new[] { product with { Price = -1 }, product with { Price = 2.5m },
             product with { Name = "" }, product with { Id = "" }, product with { Menus = [] },
@@ -78,7 +78,7 @@ public class ProductionTests : Fixtures
     [Fact]
     public void CorrectedOrderShipsLatestQuantityOnlyFromMatchingProduct()
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         w = Stock(w, "receive", 500, "duck");
         w = Apply(w, "batches/batch-2/complete");
         Assert.Throws<ArgumentException>(() => Ship(w, "M-004", Date));
@@ -96,7 +96,7 @@ public class ProductionTests : Fixtures
     [Fact]
     public void ProductTemplatePinsMenuAndDeactivationDoesNotInvalidateExistingPlans()
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         var product = w.Products[0];
         var request = new { id = "", productId = product.Id, date = Next, quantity = 2, status = "planned" };
         w = Apply(w, "batches", new { batch = request });
@@ -114,7 +114,7 @@ public class ProductionTests : Fixtures
     [Fact]
     public void FifoOrdersByProductionDayAndAllocatesActualBatchCostsAcrossMonths()
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         var original = w.Batches[0];
         w.Batches[0] = original with { Quantity = 4 };
         w.Batches.Add(original with { Id = "earlier", Date = "2026-12-30", Quantity = 2 });
@@ -165,7 +165,7 @@ public class ProductionTests : Fixtures
     [InlineData("missing")]
     public void InvalidOrInsufficientOrderCannotConsumePartialLots(string order)
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         w.Batches[0] = w.Batches[0] with { Quantity = 4 };
         w = Apply(w, "batches/batch-1/complete");
         var before = JsonSerializer.Serialize(w);
@@ -180,7 +180,7 @@ public class ProductionTests : Fixtures
     [InlineData("0000-01")]
     public void InvalidMonthsRejectBothReportsAndTargets(string month)
     {
-        var w = Seed.Create(Date);
+        var w = LegacySeed.Create(Date);
         Assert.Throws<ArgumentException>(() => Domain.Monthly(w, month));
         Assert.Throws<ArgumentException>(() => Domain.Report(w, month));
         Assert.Throws<ArgumentException>(() => Apply(w, "production/targets", new { target = new ProductionTarget("ball-pack", month, 1) }));

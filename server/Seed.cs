@@ -42,10 +42,10 @@ public static class Seed
             new("class-4",Day(3),"13:30","tori","직원","","planned",[new("duck-bowl",1,1)]),
             new("class-5",Day(5),"10:00","bomi","대표","","planned",[new("chicken-bowl",1,1)])
         ],
-        [
-            new("batch-1",Day(0),"단호박 한입볼 소포장",6,"planned",[new("muffin",1,0.25m)]),
-            new("batch-2",Day(2),"오리 화식 1팩",10,"planned",[new("duck-bowl",1,0.25m)])
-        ]);
+        []);
+        var monday = 7 - ((int)today.DayOfWeek + 6) % 7;
+        workshop.ProductionRuns.Add(new("run-1", "다음 주 생산", Day(monday), Day(monday + 2), "planned",
+            [new("ball-pack", "muffin", 1, 4, 4, 1, 4), new("duck-pack", "duck-bowl", 1, 4, 4, 1, 4)], ""));
         workshop = workshop with { Ingredients = workshop.Ingredients.Select(WithExampleNutrition).ToList() };
         return Domain.InitializeCatalog(Domain.InitializeProduction(workshop, today));
     }
@@ -65,6 +65,14 @@ public static class Seed
             "sweet" => new(90, 76, 1.5m, 0.2m, 19, 2.5m, 0.8m, 25, 45),
             _ => null
         };
-        return ingredient with { Nutrition = values is null ? null : new("가상 예시", ingredient.Id == "rice" ? "cooked" : "raw", values) };
+        return ingredient with
+        {
+            Nutrition = values is null ? null : new("가상 예시", ingredient.Id == "rice" ? "cooked" : "raw", values),
+            Category = ingredient.Id switch
+            {
+                "chicken" or "beef" or "duck" => "meat", "rice" => "grain",
+                "pumpkin" or "carrot" or "broccoli" or "sweet" => "vegetable", _ => "other"
+            }
+        };
     }
 }

@@ -11,6 +11,8 @@ public static partial class Domain
         CheckMonth(month);
         bool InMonth(string date) => date.StartsWith(month + "-", StringComparison.Ordinal);
         var batches = w.Batches.Where(b => InMonth(b.Date) && b.Status != "cancelled").ToLookup(b => b.Name);
+        var runs = w.ProductionRuns.Where(r => InMonth(r.StartDate) && r.Status != "cancelled")
+            .SelectMany(r => r.Items).ToLookup(i => i.ProductId);
         var orders = CurrentOrders(w).ToLookup(o => o.Product);
         var historical = MockSetup.SampleOrders().Where(o => o.Status == "배송완료").Select(o => o.Id).ToHashSet();
         var products = w.Products.ToDictionary(p => p.Name);
@@ -32,6 +34,11 @@ public static partial class Domain
             var target = id == null ? 0 : targets.GetValueOrDefault(id)?.Quantity ?? 0;
             var planned = batches[name].Where(b => b.Status == "planned").Sum(b => (long)b.Quantity);
             var completed = batches[name].Where(b => b.Status == "completed").Sum(b => (long)b.Quantity);
+            if (id != null)
+            {
+                planned += runs[id].Where(i => i.ProducedQuantity == null).Sum(i => (long)i.ExpectedQuantity);
+                completed += runs[id].Sum(i => (long)(i.ProducedQuantity ?? 0));
+            }
             var ordered = orderMonth ? orders[name].Sum(o => o.Quantity) : 0;
             var cancelled = orderMonth ? orders[name].Where(o => o.Status == "취소").Sum(o => o.Quantity) : 0;
             var legacy = orderMonth ? orders[name].Where(o => historical.Contains(o.Id)).Sum(o => o.Quantity) : 0;
@@ -62,6 +69,8 @@ public static partial class Domain
 
         var classes = w.Bookings.Where(b => InMonth(b.Date) && b.Status == "completed").Sum(b => b.Completion?.Cost ?? 0);
         var production = w.Batches.Where(b => InMonth(b.Date) && b.Status == "completed").Sum(b => b.Completion?.Cost ?? 0);
+        var runs = w.ProductionRuns.Where(r => r.Status == "completed").ToDictionary(r => r.Id);
+        production += runs.Values.Where(r => InMonth(r.StartDate)).Sum(r => r.Completion!.Cost);
         var batches = w.Batches.ToDictionary(b => b.Id);
         var lots = w.FinishedLots.ToDictionary(l => l.Id);
         var shipments = w.Shipments.Where(s => InMonth(s.ShippedAt)).ToLookup(s => s.ProductId);
@@ -72,6 +81,10 @@ public static partial class Domain
             var revenue = sales.Sum(s => s.UnitPrice * s.Lines.Sum(l => l.Quantity));
             var materials = sales.SelectMany(s => s.Lines).GroupBy(l => lots[l.LotId].BatchId).Sum(group =>
             {
+                // 여러 제품이 한 계량표를 공유하면 실제 생산 개수에 비례해 확정 원가를 배분한다.
+                if (runs.TryGetValue(group.Key, out var run))
+                    return run.Completion!.Cost * group.Sum(l => (decimal)l.Quantity) /
+                        run.Items.Sum(i => (decimal)i.ProducedQuantity!.Value);
                 var batch = batches[group.Key];
                 // 한 생산 건의 출고량을 먼저 합산해 단위 원가를 중간에 반올림하지 않는다.
                 return batch.Completion!.Cost * group.Sum(l => (decimal)l.Quantity) / batch.Quantity;

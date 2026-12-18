@@ -59,7 +59,7 @@ public sealed partial class WorkshopApiTests
     [Fact]
     public void LimitIsEnforcedOnServerWithoutChangingInventory()
     {
-        var w=Seed.Create(Seed.Today);
+        var w=LegacySeed.Create(Seed.Today);
         var date=Seed.Today.ToString("yyyy-MM-dd");
         var body=JsonSerializer.SerializeToElement(new{from=date,to=date});
         var next=Purchasing.Change(w,"purchases",body,"직원",100);
