@@ -28,14 +28,14 @@ server/Models.cs의 record를 camelCase JSON으로 사용. string ID, 날짜 YYY
 
 모델은 server/Models.cs에 추가한다. Workshop의 새 목록은 과거 DB와 호환되도록 기본값을 빈 목록 `[]`으로 둔다.
 
-- `Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt)`: 예약 1건에 상담 1건이 대응한다. Summary는 정리 전에는 빈 문자열이다. SummarySource는 `""`, `"rule"`, `"ai"` 중 하나다. UpdatedAt은 한국 시각 `yyyy-MM-ddTHH:mm:ss+09:00` 형식이다.
+- `Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt, decimal? PreviousWeight = null)`: 예약 1건에 상담 1건이 대응한다. PreviousWeight는 이 상담에서 처음 체중이 바뀔 때의 상담 전 Dog.Weight이며, 다시 저장해도 처음 값을 유지한다. Summary는 정리 전에는 빈 문자열이다. SummarySource는 `""`, `"rule"`, `"ai"` 중 하나다. UpdatedAt은 한국 시각 `yyyy-MM-ddTHH:mm:ss+09:00` 형식이다.
 - `WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor)`: 체중 변화 이력이다. Source는 `"consultation"` 또는 `"profile"`이다.
 - `Workshop.Consultations` 목록과 `Workshop.WeightLogs` 목록을 추가한다. 둘 다 기본값은 `[]`이다.
 
 | 메서드와 경로 | 요청과 결과 |
 |---|---|
 | GET /api/state | 기존 응답에 `stockouts: [{ingredientId, safetyDate, stockoutDate}]`를 추가한다. 값은 Domain.Stockouts 결과다. workshop에는 consultations와 weightLogs가 포함된다. |
-| POST /api/consultations | 공통 변경 속성과 `consultation: {bookingId, notes, weight}`를 전송한다. 같은 bookingId의 상담이 있으면 수정하고 없으면 새로 만든다. 취소된 예약에는 거절(400)한다. 서버가 Id, Actor, UpdatedAt을 설정한다. notes는 최대 20,000자다. weight는 null이거나 0.1~150kg이다. weight가 현재 Dog.Weight와 다르면 Dog.Weight를 바꾸고, 예약 날짜로 WeightLog(Source="consultation")를 추가한다. 같은 예약의 같은 체중이 다시 저장되면 이력을 중복으로 남기지 않는다. 노트를 고쳐도 기존 Summary는 유지한다. |
+| POST /api/consultations | 공통 변경 속성과 `consultation: {bookingId, notes, weight}`를 전송한다. 같은 bookingId의 상담이 있으면 수정하고 없으면 새로 만든다. 취소된 예약에는 거절(400)한다. 서버가 Id, Actor, UpdatedAt을 설정한다. notes는 최대 20,000자다. weight는 null이거나 0.1~150kg이다. weight가 현재 Dog.Weight와 다르면 Dog.Weight를 바꾸고, 예약 날짜로 WeightLog(Source="consultation")를 추가한다. 상담에서 나온 체중 이력은 예약당 최대 1건이다. 다시 저장하면 기존 로그를 교체하고, 상담 전 체중으로 되돌리면 로그를 제거한다. 노트를 고쳐도 기존 Summary는 유지한다. |
 | POST /api/consultations/{bookingId}/summarize | 공통 변경 속성만 전송한다. 상담 노트, 체중 변화, 예약 메뉴와 배수, 강아지 주의 재료를 바탕으로 정리문을 만들어 Summary에 저장한다. 외부 AI 호출이 승인·설정되기 전에는 규칙 기반 정리(SummarySource="rule")를 사용한다. 규칙 기반 정리는 체중 변화, 메뉴와 배수, 주의 재료 충돌, 노트 줄 목록을 한국어 글머리표로 정리한다. 노트가 비어 있으면 400을 반환한다. |
 | POST /api/bookings | 배수 변경은 기존 계약을 그대로 사용한다. 메뉴의 version은 예약 시 고정된 값을 보낸다. |
 
