@@ -12,7 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import type { Props } from './types'
-import { Modal, grams, won } from './ui'
+import { DataList, Modal, grams, won, type ListColumn } from './ui'
 import type {
   CatalogState,
   ConfirmedReceipt,
@@ -172,6 +172,8 @@ export default function Catalog(props: Props) {
 
   const [editor, setEditor] = useState<EditorForm | null>(null)
   const [editorError, setEditorError] = useState('')
+  const [detailProductId, setDetailProductId] = useState<string | null>(null)
+  const [detailReceiptId, setDetailReceiptId] = useState<string | null>(null)
 
   // 영수증 등록 상태
   const [receiptSupplier, setReceiptSupplier] = useState('')
@@ -234,6 +236,114 @@ export default function Catalog(props: Props) {
     () => sortCatalogProducts(productsByIngredient.get(selectedIngredientId) ?? []),
     [productsByIngredient, selectedIngredientId],
   )
+  const detailProduct = detailProductId ? catalog.find((p) => p.id === detailProductId) ?? null : null
+  const detailReceipt = detailReceiptId ? confirmedReceipts.find((r) => r.id === detailReceiptId) ?? null : null
+
+  const productColumns: ListColumn<SupplierProduct>[] = useMemo(() => [
+    {
+      key: 'name',
+      label: '상품명 · 구매처',
+      width: 'minmax(0, 1.8fr)',
+      mobileRole: 'primary',
+      sortValue: (p) => p.name,
+      render: (p) => (
+        <>
+          <span className="dl-title">{p.name}</span>
+          <span className="dl-sub"> · {p.supplier || '구매처 미지정'}</span>
+        </>
+      ),
+    },
+    {
+      key: 'pack',
+      label: '포장 · 가격',
+      width: '132px',
+      align: 'right',
+      mobileRole: 'secondary',
+      sortValue: (p) => p.packPrice,
+      render: (p) => <span className="dl-sub">{grams(p.packGrams)} · {won(p.packPrice)}</span>,
+    },
+    {
+      key: 'unit',
+      label: 'g당 단가',
+      width: '96px',
+      align: 'right',
+      mobileRole: 'right',
+      sortValue: (p) => unitPricePerGram(p.packPrice, p.packGrams),
+      render: (p) => <b className="dl-accent-text">{formatUnitPrice(unitPricePerGram(p.packPrice, p.packGrams))}</b>,
+    },
+    {
+      key: 'shipping',
+      label: '배송',
+      width: '108px',
+      align: 'right',
+      mobileRole: 'hide',
+      sortValue: (p) => p.shippingFee,
+      render: (p) => (
+        <span className="dl-sub">
+          {p.shippingFee > 0 ? won(p.shippingFee) : '무료'} · {p.leadDays === 0 ? '당일' : `${p.leadDays}일`}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: '상태',
+      width: '88px',
+      align: 'center',
+      mobileRole: 'rightSub',
+      sortValue: (p) => (p.soldOut ? 2 : !p.active ? 3 : p.priority),
+      render: (p) => {
+        if (p.soldOut) return <span className="dl-status danger">품절</span>
+        if (!p.active) return <span className="dl-status muted">비활성</span>
+        if (p.isDefault) return <span className="dl-status">기본 · {p.priority}순위</span>
+        return <span className="dl-status">{p.priority}순위</span>
+      },
+    },
+  ], [])
+
+  const receiptColumns: ListColumn<ConfirmedReceipt>[] = useMemo(() => [
+    {
+      key: 'date',
+      label: '구매일',
+      width: '104px',
+      mobileRole: 'secondary',
+      sortValue: (r) => r.date,
+      render: (r) => <span className="dl-sub">{r.date}</span>,
+    },
+    {
+      key: 'supplier',
+      label: '구매처',
+      width: 'minmax(0, 1.5fr)',
+      mobileRole: 'primary',
+      sortValue: (r) => r.supplier,
+      render: (r) => <span className="dl-title">{r.supplier}</span>,
+    },
+    {
+      key: 'count',
+      label: '품목',
+      width: '74px',
+      align: 'right',
+      mobileRole: 'meta',
+      sortValue: (r) => r.lines.length,
+      render: (r) => <span className="dl-sub">{r.lines.length}건</span>,
+    },
+    {
+      key: 'total',
+      label: '합계 금액',
+      width: '112px',
+      align: 'right',
+      mobileRole: 'right',
+      sortValue: (r) => r.lines.reduce((s, l) => s + l.item.amount, 0),
+      render: (r) => <b>{won(r.lines.reduce((s, l) => s + l.item.amount, 0))}</b>,
+    },
+    {
+      key: 'actor',
+      label: '등록',
+      width: '126px',
+      align: 'right',
+      mobileRole: 'rightSub',
+      render: (r) => <span className="dl-sub">{r.actor} · {formatHistoryDateTime(r.confirmedAt)}</span>,
+    },
+  ], [])
 
   const supplierNames = useMemo(() => {
     const set = new Set<string>()
@@ -572,105 +682,15 @@ export default function Catalog(props: Props) {
                 등록된 구매처 상품이 없어요. 상단의 ‘상품 추가’ 버튼으로 구매처 상품을 등록해 주세요.
               </div>
             ) : (
-              <div className="cat-products">
-                {selectedProducts.map((p) => {
-                  const unit = unitPricePerGram(p.packPrice, p.packGrams)
-                  const safeUrl = isSafeExternalUrl(p.url)
-                  return (
-                    <article
-                      key={p.id}
-                      className={`cat-product${p.soldOut ? ' is-soldout' : ''}${!p.active ? ' is-inactive' : ''}`}
-                    >
-                      <div className="cat-product-head">
-                        <div className="cat-product-title">
-                          <span className="cat-product-name">{p.name}</span>
-                          <span className="cat-product-supplier">
-                            {p.supplier || '구매처 미지정'}
-                          </span>
-                        </div>
-                        <div className="cat-badges">
-                          {p.isDefault && <span className="cat-badge ok">기본 상품</span>}
-                          {p.soldOut && <span className="cat-badge danger">품절</span>}
-                          {!p.active && <span className="cat-badge muted">비활성</span>}
-                          {!p.soldOut && p.active && (
-                            <span className="cat-badge">우선 {p.priority}순위</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="cat-specs">
-                        <div className="cat-spec">
-                          <span className="cat-spec-label">포장 중량</span>
-                          <span className="cat-spec-val num">{grams(p.packGrams)}</span>
-                        </div>
-                        <div className="cat-spec">
-                          <span className="cat-spec-label">포장 가격</span>
-                          <span className="cat-spec-val num">{won(p.packPrice)}</span>
-                        </div>
-                        <div className="cat-spec">
-                          <span className="cat-spec-label">g당 단가</span>
-                          <span className="cat-spec-val accent num">{formatUnitPrice(unit)}</span>
-                        </div>
-                        <div className="cat-spec">
-                          <span className="cat-spec-label">배송비</span>
-                          <span className="cat-spec-val num">
-                            {p.shippingFee > 0 ? won(p.shippingFee) : '무료'}
-                          </span>
-                        </div>
-                        <div className="cat-spec">
-                          <span className="cat-spec-label">무료배송 기준</span>
-                          <span className="cat-spec-val num">
-                            {p.freeShippingThreshold > 0 ? `${won(p.freeShippingThreshold)} 이상` : '없음'}
-                          </span>
-                        </div>
-                        <div className="cat-spec">
-                          <span className="cat-spec-label">배송 소요일</span>
-                          <span className="cat-spec-val num">
-                            {p.leadDays === 0 ? '당일' : `${p.leadDays}일`}
-                          </span>
-                        </div>
-                      </div>
-
-                      {p.url && (
-                        <div className="cat-url-box">
-                          <span className="cat-url-text">{p.url}</span>
-                          {safeUrl && (
-                            <a
-                              href={p.url.trim()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="cat-url-link"
-                            >
-                              새 창 열기
-                              <ExternalLink size={14} />
-                            </a>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="cat-product-actions">
-                        <button
-                          type="button"
-                          className="btn small"
-                          disabled={props.busy}
-                          onClick={() => openEditModal(p)}
-                        >
-                          <Pencil size={15} />
-                          수정
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn small${p.soldOut ? '' : ' danger'}`}
-                          disabled={props.busy}
-                          onClick={() => toggleSoldOut(p)}
-                        >
-                          {p.soldOut ? '품절 해제' : '품절 처리'}
-                        </button>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
+              <DataList
+                plain
+                ariaLabel="구매처 상품 목록"
+                columns={productColumns}
+                items={selectedProducts}
+                rowKey={(p) => p.id}
+                rowClassName={(p) => (p.soldOut ? 'dl-tone-danger' : !p.active ? 'dl-tone-muted' : undefined)}
+                onRowClick={(p) => setDetailProductId(p.id)}
+              />
             )}
           </section>
 
@@ -1031,39 +1051,144 @@ export default function Catalog(props: Props) {
             {confirmedReceipts.length === 0 ? (
               <div className="cat-empty">아직 등록된 영수증이 없어요.</div>
             ) : (
-              <div className="cat-confirmed-list">
-                {confirmedReceipts.map((r) => {
-                  const total = r.lines.reduce((sum, l) => sum + l.item.amount, 0)
-                  return (
-                    <article className="cat-confirmed-card" key={r.id}>
-                      <div className="cat-preview-top">
-                        <div>
-                          <strong>{r.supplier}</strong>{' '}
-                          <span className="muted num">
-                            {r.date} · {r.lines.length}개 품목 · 합계 {won(total)}
-                          </span>
-                        </div>
-                        <span className="cat-badge ok num">
-                          {r.actor} · {formatHistoryDateTime(r.confirmedAt)}
-                        </span>
-                      </div>
-                      <div className="cat-confirmed-lines">
-                        {r.lines.map((l, idx) => (
-                          <span className="cat-confirmed-line num" key={idx}>
-                            <strong>{l.productName ?? l.item.name}</strong>
-                            <span>+{grams(l.grams)}</span>
-                            <span>{won(l.packPrice)}/팩</span>
-                            {l.lotId && <span className="muted">LOT {l.lotId}</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
+              <DataList
+                plain
+                ariaLabel="등록된 영수증 이력"
+                columns={receiptColumns}
+                items={confirmedReceipts}
+                rowKey={(r) => r.id}
+                onRowClick={(r) => setDetailReceiptId(r.id)}
+              />
             )}
           </section>
         </>
+      )}
+
+      {detailProduct && !editor && (() => {
+        const p = detailProduct
+        const unit = unitPricePerGram(p.packPrice, p.packGrams)
+        const safeUrl = isSafeExternalUrl(p.url)
+        return (
+          <Modal title={p.name} onClose={() => setDetailProductId(null)}>
+            <div className="stack">
+              <div className="between wrap">
+                <span className="small muted">{p.supplier || '구매처 미지정'}</span>
+                <div className="cat-badges">
+                  {p.isDefault && <span className="cat-badge ok">기본 상품</span>}
+                  {p.soldOut && <span className="cat-badge danger">품절</span>}
+                  {!p.active && <span className="cat-badge muted">비활성</span>}
+                  {!p.soldOut && p.active && (
+                    <span className="cat-badge">우선 {p.priority}순위</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="cat-specs">
+                <div className="cat-spec">
+                  <span className="cat-spec-label">포장 중량</span>
+                  <span className="cat-spec-val num">{grams(p.packGrams)}</span>
+                </div>
+                <div className="cat-spec">
+                  <span className="cat-spec-label">포장 가격</span>
+                  <span className="cat-spec-val num">{won(p.packPrice)}</span>
+                </div>
+                <div className="cat-spec">
+                  <span className="cat-spec-label">g당 단가</span>
+                  <span className="cat-spec-val accent num">{formatUnitPrice(unit)}</span>
+                </div>
+                <div className="cat-spec">
+                  <span className="cat-spec-label">배송비</span>
+                  <span className="cat-spec-val num">
+                    {p.shippingFee > 0 ? won(p.shippingFee) : '무료'}
+                  </span>
+                </div>
+                <div className="cat-spec">
+                  <span className="cat-spec-label">무료배송 기준</span>
+                  <span className="cat-spec-val num">
+                    {p.freeShippingThreshold > 0 ? `${won(p.freeShippingThreshold)} 이상` : '없음'}
+                  </span>
+                </div>
+                <div className="cat-spec">
+                  <span className="cat-spec-label">배송 소요일</span>
+                  <span className="cat-spec-val num">
+                    {p.leadDays === 0 ? '당일' : `${p.leadDays}일`}
+                  </span>
+                </div>
+              </div>
+
+              {p.url && (
+                <div className="cat-url-box">
+                  <span className="cat-url-text">{p.url}</span>
+                  {safeUrl && (
+                    <a
+                      href={p.url.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cat-url-link"
+                    >
+                      새 창 열기
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
+                </div>
+              )}
+
+              <div className="row wrap">
+                <button
+                  type="button"
+                  className="btn block"
+                  disabled={props.busy}
+                  onClick={() => {
+                    setDetailProductId(null)
+                    openEditModal(p)
+                  }}
+                >
+                  <Pencil size={15} />
+                  수정
+                </button>
+                <button
+                  type="button"
+                  className={`btn block${p.soldOut ? '' : ' danger'}`}
+                  disabled={props.busy}
+                  onClick={async () => {
+                    await toggleSoldOut(p)
+                  }}
+                >
+                  {p.soldOut ? '품절 해제' : '품절 처리'}
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )
+      })()}
+
+      {detailReceipt && (
+        <Modal
+          title={`${detailReceipt.supplier} · ${detailReceipt.date}`}
+          onClose={() => setDetailReceiptId(null)}
+        >
+          <div className="stack">
+            <div className="between wrap small muted tabular">
+              <span>{detailReceipt.actor} 등록 ({formatHistoryDateTime(detailReceipt.confirmedAt)})</span>
+              <b>합계 {won(detailReceipt.lines.reduce((s, l) => s + l.item.amount, 0))}</b>
+            </div>
+            <ul className="mg-list">
+              {detailReceipt.lines.map((l, idx) => (
+                <li key={idx}>
+                  <span>
+                    <b>{l.productName ?? l.item.name}</b>
+                    {l.lotId && <><br /><small className="muted">LOT {l.lotId}</small></>}
+                  </span>
+                  <span className="tabular">
+                    <b>+{grams(l.grams)}</b>
+                    <br />
+                    <small className="muted">{won(l.packPrice)}/팩</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Modal>
       )}
 
       {editor && (

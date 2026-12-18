@@ -572,6 +572,23 @@
   text-align: center;
 }
 
+.nutr .mg-filter {
+  flex: 1 1 160px;
+  min-width: 120px;
+  position: relative;
+}
+.nutr .mg-filter input[type="search"] {
+  padding-left: 40px;
+}
+.nutr .mg-filter svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
 /* 수업 진행(Consult) 하단 접이식 예약 영양 요약 */
 .nutr-summary-card {
   padding: 0;

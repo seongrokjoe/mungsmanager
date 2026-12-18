@@ -7,11 +7,13 @@ import {
   Database,
   Info,
   Save,
+  Search,
   Trash2,
   Utensils,
 } from 'lucide-react'
 import type { Page, Props } from './types'
-import { grams } from './ui'
+import { groupByCategory } from './categories'
+import { DataList, Modal, grams, type ListColumn } from './ui'
 import type {
   NutritionIngredientRecord,
   NutritionReport,
@@ -185,30 +187,63 @@ function NutritionReportView({
       {!compact && report.ingredients.length > 0 && (
         <div className="stack">
           <h3>포함 재료 및 출처</h3>
-          <div className="nutr-ing-list">
-            {report.ingredients.map((line) => (
-              <div
-                key={line.ingredientId}
-                className={`nutr-ing-item${line.nutrition ? '' : ' is-missing'}`}
-              >
-                <div className="stack" style={{ gap: '2px' }}>
-                  <strong>{line.name}</strong>
-                  <span className="small muted num">
-                    투입 {grams(line.inputGrams)}
-                    {line.rawGrams !== line.inputGrams ? ` · 원재료 ${grams(line.rawGrams)}` : ''}
+          <DataList
+            plain
+            ariaLabel="포함 재료 및 영양 출처"
+            items={report.ingredients}
+            rowKey={(line) => line.ingredientId}
+            rowClassName={(line) => (line.nutrition ? undefined : 'dl-tone-warn')}
+            onRowClick={onEditMissing ? (line) => onEditMissing(line.ingredientId) : undefined}
+            columns={[
+              {
+                key: 'name',
+                label: '재료',
+                width: 'minmax(0, 1.3fr)',
+                mobileRole: 'primary',
+                render: (line) => <span className="dl-title">{line.name}</span>,
+              },
+              {
+                key: 'grams',
+                label: '투입 중량',
+                width: '132px',
+                align: 'right',
+                mobileRole: 'right',
+                render: (line) => (
+                  <span>
+                    <b>{grams(line.inputGrams)}</b>
+                    {line.rawGrams !== line.inputGrams && (
+                      <span className="dl-sub"> (원 {grams(line.rawGrams)})</span>
+                    )}
                   </span>
-                  {line.nutrition && (
-                    <span className="small muted">
-                      출처: {line.nutrition.source} · {basisLabel(line.nutrition.basis)}
-                    </span>
-                  )}
-                </div>
-                <span className={`nutr-badge ${line.nutrition ? 'ok' : 'warn'}`}>
-                  {line.nutrition ? '등록됨' : '미등록'}
-                </span>
-              </div>
-            ))}
-          </div>
+                ),
+              },
+              {
+                key: 'source',
+                label: '출처 · 기준',
+                width: 'minmax(0, 1.8fr)',
+                mobileRole: 'secondary',
+                render: (line) => (
+                  <span className="dl-sub">
+                    {line.nutrition
+                      ? `${line.nutrition.source} · ${basisLabel(line.nutrition.basis)}`
+                      : '영양값 미등록'}
+                  </span>
+                ),
+              },
+              {
+                key: 'status',
+                label: '상태',
+                width: '80px',
+                align: 'center',
+                mobileRole: 'rightSub',
+                render: (line) => (
+                  <span className={`dl-status ${line.nutrition ? '' : 'warn'}`}>
+                    {line.nutrition ? '등록됨' : '미등록'}
+                  </span>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
 
@@ -370,12 +405,10 @@ export default function Nutrition(props: Props) {
   const [reportError, setReportError] = useState('')
 
   // 재료 영양값 탭 상태 (대표·관리자 전용)
-  const [selectedIngId, setSelectedIngId] = useState<string>(
-    () => ingredients[0]?.id ?? '',
-  )
-  const [draft, setDraft] = useState<NutritionDraft>(() =>
-    createNutritionDraft(ingredients[0]?.nutrition),
-  )
+  const [editingIngId, setEditingIngId] = useState<string | null>(null)
+  const [ingQuery, setIngQuery] = useState('')
+  const [onlyMissing, setOnlyMissing] = useState(false)
+  const [draft, setDraft] = useState<NutritionDraft>(() => createNutritionDraft(undefined))
   const [editorError, setEditorError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -396,22 +429,98 @@ export default function Nutrition(props: Props) {
     }
   }, [recipeGroups, selectedRecipeId, selectedVersion])
 
-  useEffect(() => {
-    const ing = ingredients.find((i) => i.id === selectedIngId) ?? ingredients[0]
-    if (!ing) return
-    if (ing.id !== selectedIngId) setSelectedIngId(ing.id)
-  }, [ingredients, selectedIngId])
-
   const selectedIng: NutritionIngredientRecord | undefined = useMemo(
-    () => ingredients.find((i) => i.id === selectedIngId),
-    [ingredients, selectedIngId],
+    () => (editingIngId ? ingredients.find((i) => i.id === editingIngId) : undefined),
+    [ingredients, editingIngId],
   )
 
   useEffect(() => {
-    setDraft(createNutritionDraft(selectedIng?.nutrition))
+    if (!selectedIng) return
+    setDraft(createNutritionDraft(selectedIng.nutrition))
     setEditorError('')
     setConfirmDelete(false)
-  }, [selectedIngId, selectedIng?.nutrition])
+  }, [editingIngId, selectedIng?.nutrition])
+
+  const filteredIngGroups = useMemo(() => {
+    const q = ingQuery.trim().toLowerCase()
+    const list = ingredients.filter((ing) => {
+      if (onlyMissing && ing.nutrition) return false
+      if (q && !ing.name.toLowerCase().includes(q) && !(ing.nutrition?.source ?? '').toLowerCase().includes(q)) {
+        return false
+      }
+      return true
+    })
+    return groupByCategory(list, (i) => i).map((g) => ({
+      key: g.category,
+      label: g.label,
+      items: g.items,
+    }))
+  }, [ingredients, ingQuery, onlyMissing])
+
+  const ingColumns: ListColumn<NutritionIngredientRecord>[] = useMemo(() => [
+    {
+      key: 'name',
+      label: '재료',
+      width: 'minmax(0, 1.5fr)',
+      mobileRole: 'primary',
+      sortValue: (i) => i.name,
+      render: (i) => (
+        <>
+          <span className="dl-title">{i.name}</span>
+          {i.nutrition && <span className="dl-sub"> · {i.nutrition.source}</span>}
+        </>
+      ),
+    },
+    {
+      key: 'basis',
+      label: '기준',
+      width: '84px',
+      align: 'center',
+      mobileRole: 'secondary',
+      sortValue: (i) => i.nutrition?.basis ?? 'zzz',
+      render: (i) => (
+        <span className="dl-sub">
+          {i.nutrition ? basisLabel(i.nutrition.basis) : '미등록'}
+        </span>
+      ),
+    },
+    {
+      key: 'kcal',
+      label: '열량 (100g)',
+      width: '96px',
+      align: 'right',
+      mobileRole: 'right',
+      sortValue: (i) => i.nutrition?.per100g.energyKcal ?? -1,
+      render: (i) => (
+        <b>{i.nutrition ? `${i.nutrition.per100g.energyKcal}kcal` : '–'}</b>
+      ),
+    },
+    {
+      key: 'macros',
+      label: '단백 / 지방',
+      width: '116px',
+      align: 'right',
+      mobileRole: 'meta',
+      render: (i) => (
+        <span className="dl-sub">
+          {i.nutrition ? `단 ${i.nutrition.per100g.proteinG}g · 지 ${i.nutrition.per100g.fatG}g` : '–'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: '상태',
+      width: '84px',
+      align: 'center',
+      mobileRole: 'rightSub',
+      sortValue: (i) => (i.nutrition ? 1 : 0),
+      render: (i) => (
+        <span className={`dl-status ${i.nutrition ? '' : 'warn'}`}>
+          {i.nutrition ? '등록됨' : '미등록'}
+        </span>
+      ),
+    },
+  ], [])
 
   const scaleParsed = useMemo(
     () => validateQueryMeasure(scaleText, '배수', false),
@@ -504,7 +613,10 @@ export default function Nutrition(props: Props) {
       { ingredient: buildIngredientNutritionPayload(selectedIng, result.value) },
       `${selectedIng.name} 영양 정보를 저장했어요.`,
     )
-    if (ok) setConfirmDelete(false)
+    if (ok) {
+      setConfirmDelete(false)
+      setEditingIngId(null)
+    }
   }
 
   async function deleteIngredientNutrition() {
@@ -515,12 +627,15 @@ export default function Nutrition(props: Props) {
       { ingredient: buildIngredientNutritionPayload(selectedIng, null) },
       `${selectedIng.name} 영양 정보를 삭제했어요.`,
     )
-    if (ok) setConfirmDelete(false)
+    if (ok) {
+      setConfirmDelete(false)
+      setEditingIngId(null)
+    }
   }
 
   function jumpToIngredientEditor(ingredientId: string) {
     if (!canManage) return
-    setSelectedIngId(ingredientId)
+    setEditingIngId(ingredientId)
     setTab('ingredients')
   }
 
@@ -682,7 +797,7 @@ export default function Nutrition(props: Props) {
                 재료별 100g당 영양값 관리
               </h2>
               <p className="nutr-sub">
-                재료의 출처, 기준 상태(생·조리)와 9개 성분을 입력하거나 삭제해요. 저장 시 재료의 재고·가격은 그대로 유지돼요.
+                재료를 누르면 출처, 기준 상태(생·조리)와 9개 성분을 입력하거나 삭제할 수 있어요.
               </p>
             </div>
             <span className="nutr-badge ok num">
@@ -690,159 +805,174 @@ export default function Nutrition(props: Props) {
             </span>
           </div>
 
-          <div className="nutr-quick-row" role="group" aria-label="재료 선택">
-            {ingredients.map((ing) => {
-              const has = Boolean(ing.nutrition)
-              return (
-                <button
-                  key={ing.id}
-                  type="button"
-                  className={`nutr-chip${ing.id === selectedIngId ? ' active' : ''}`}
-                  onClick={() => setSelectedIngId(ing.id)}
-                >
-                  <span
-                    className={`nutr-chip-dot ${has ? 'ok' : 'miss'}`}
-                    aria-label={has ? '영양값 등록됨' : '영양값 미등록'}
-                  />
-                  <span>{ing.name}</span>
-                </button>
-              )
-            })}
+          <div className="row wrap">
+            <label className="mg-filter">
+              <Search size={18} />
+              <input
+                type="search"
+                aria-label="재료 또는 출처 검색"
+                placeholder="재료명 또는 출처 검색"
+                value={ingQuery}
+                onChange={(e) => setIngQuery(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className={`filter-chip${onlyMissing ? ' active' : ''}`}
+              aria-pressed={onlyMissing}
+              onClick={() => setOnlyMissing((v) => !v)}
+            >
+              미등록만
+            </button>
           </div>
 
+          <DataList
+            plain
+            ariaLabel="재료 영양값 목록"
+            columns={ingColumns}
+            groups={filteredIngGroups}
+            rowKey={(i) => i.id}
+            rowClassName={(i) => (i.nutrition ? undefined : 'dl-tone-warn')}
+            onRowClick={(i) => setEditingIngId(i.id)}
+            empty="조건에 맞는 재료가 없어요."
+          />
+
           {selectedIng && (
-            <form className="stack" onSubmit={saveIngredientNutrition}>
-              <div className="nutr-head">
-                <div>
-                  <h3>{selectedIng.name}</h3>
+            <Modal
+              wide
+              title={`${selectedIng.name} · 100g당 영양값`}
+              onClose={() => setEditingIngId(null)}
+            >
+              <form className="stack" onSubmit={saveIngredientNutrition}>
+                <div className="between wrap">
                   <p className="nutr-sub">
                     {selectedIng.nutrition
                       ? `현재 등록됨 · 출처: ${selectedIng.nutrition.source} · ${basisLabel(selectedIng.nutrition.basis)}`
                       : '현재 미등록 상태예요. 일부 성분이 없으면 0으로 채우지 말고 미등록 상태로 두세요.'}
                   </p>
+                  <span className={`nutr-badge ${selectedIng.nutrition ? 'ok' : 'warn'}`}>
+                    {selectedIng.nutrition ? '등록됨' : '미등록'}
+                  </span>
                 </div>
-                <span className={`nutr-badge ${selectedIng.nutrition ? 'ok' : 'warn'}`}>
-                  {selectedIng.nutrition ? '등록됨' : '미등록'}
-                </span>
-              </div>
 
-              <div className="nutr-editor-grid cols-2">
-                <label className="field">
-                  출처 (1~200자)
-                  <input
-                    type="text"
-                    required
-                    maxLength={200}
-                    placeholder="예: 국가표준식품성분표 10판"
-                    value={draft.source}
-                    onChange={(e) => setDraft({ ...draft, source: e.target.value })}
-                  />
-                </label>
-
-                <div className="field">
-                  <span>기준 상태 (레시피 투입 시점)</span>
-                  <div className="nutr-basis-group" role="group" aria-label="기준 상태">
-                    <button
-                      type="button"
-                      className={`nutr-basis-btn${draft.basis === 'raw' ? ' active' : ''}`}
-                      onClick={() => setDraft({ ...draft, basis: 'raw' })}
-                    >
-                      생재료 (raw)
-                    </button>
-                    <button
-                      type="button"
-                      className={`nutr-basis-btn${draft.basis === 'cooked' ? ' active' : ''}`}
-                      onClick={() => setDraft({ ...draft, basis: 'cooked' })}
-                    >
-                      조리됨 (cooked)
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="nutr-editor-grid cols-3">
-                {NUTRIENT_ROWS.map((meta) => (
-                  <label className="field" key={meta.key}>
-                    {meta.label} ({meta.unit}/100g)
+                <div className="nutr-editor-grid cols-2">
+                  <label className="field">
+                    출처 (1~200자)
                     <input
-                      type="number"
-                      min={0}
-                      max={meta.key === 'energyKcal' ? 900 : undefined}
-                      step="any"
+                      type="text"
                       required
-                      value={draft[meta.key]}
-                      onChange={(e) =>
-                        setDraft({ ...draft, [meta.key]: e.target.value })
-                      }
+                      maxLength={200}
+                      placeholder="예: 국가표준식품성분표 10판"
+                      value={draft.source}
+                      onChange={(e) => setDraft({ ...draft, source: e.target.value })}
                     />
                   </label>
-                ))}
-              </div>
 
-              <div className="nutr-meter-row num">
-                <span>
-                  6대 성분 합계 (수분~회분):{' '}
-                  <strong className={macroSum > 100 ? 'nutr-meter-over' : ''}>
-                    {macroSum}g / 100g
-                  </strong>
-                </span>
-                <span>
-                  칼슘 + 인 합계:{' '}
-                  <strong className={mineralSum > maxMineralMg ? 'nutr-meter-over' : ''}>
-                    {mineralSum}mg / 회분 한도 {maxMineralMg}mg
-                  </strong>
-                </span>
-              </div>
+                  <div className="field">
+                    <span>기준 상태 (레시피 투입 시점)</span>
+                    <div className="nutr-basis-group" role="group" aria-label="기준 상태">
+                      <button
+                        type="button"
+                        className={`nutr-basis-btn${draft.basis === 'raw' ? ' active' : ''}`}
+                        onClick={() => setDraft({ ...draft, basis: 'raw' })}
+                      >
+                        생재료 (raw)
+                      </button>
+                      <button
+                        type="button"
+                        className={`nutr-basis-btn${draft.basis === 'cooked' ? ' active' : ''}`}
+                        onClick={() => setDraft({ ...draft, basis: 'cooked' })}
+                      >
+                        조리됨 (cooked)
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
-              {editorError && (
-                <p role="alert" className="nutr-error">
-                  {editorError}
-                </p>
-              )}
+                <div className="nutr-editor-grid cols-3">
+                  {NUTRIENT_ROWS.map((meta) => (
+                    <label className="field" key={meta.key}>
+                      {meta.label} ({meta.unit}/100g)
+                      <input
+                        type="number"
+                        min={0}
+                        max={meta.key === 'energyKcal' ? 900 : undefined}
+                        step="any"
+                        required
+                        value={draft[meta.key]}
+                        onChange={(e) =>
+                          setDraft({ ...draft, [meta.key]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
 
-              <div className="nutr-actions">
-                {selectedIng.nutrition ? (
-                  confirmDelete ? (
-                    <div className="row wrap">
+                <div className="nutr-meter-row num">
+                  <span>
+                    6대 성분 합계 (수분~회분):{' '}
+                    <strong className={macroSum > 100 ? 'nutr-meter-over' : ''}>
+                      {macroSum}g / 100g
+                    </strong>
+                  </span>
+                  <span>
+                    칼슘 + 인 합계:{' '}
+                    <strong className={mineralSum > maxMineralMg ? 'nutr-meter-over' : ''}>
+                      {mineralSum}mg / 회분 한도 {maxMineralMg}mg
+                    </strong>
+                  </span>
+                </div>
+
+                {editorError && (
+                  <p role="alert" className="nutr-error">
+                    {editorError}
+                  </p>
+                )}
+
+                <div className="nutr-actions">
+                  {selectedIng.nutrition ? (
+                    confirmDelete ? (
+                      <div className="row wrap">
+                        <button
+                          type="button"
+                          className="btn danger"
+                          disabled={props.busy}
+                          onClick={deleteIngredientNutrition}
+                        >
+                          <Trash2 size={16} />
+                          정말 삭제 (미등록으로 변경)
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={props.busy}
+                          onClick={() => setConfirmDelete(false)}
+                        >
+                          취소
+                        </button>
+                      </div>
+                    ) : (
                       <button
                         type="button"
                         className="btn danger"
                         disabled={props.busy}
-                        onClick={deleteIngredientNutrition}
+                        onClick={() => setConfirmDelete(true)}
                       >
                         <Trash2 size={16} />
-                        정말 삭제 (미등록으로 변경)
+                        영양값 삭제
                       </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        disabled={props.busy}
-                        onClick={() => setConfirmDelete(false)}
-                      >
-                        취소
-                      </button>
-                    </div>
+                    )
                   ) : (
-                    <button
-                      type="button"
-                      className="btn danger"
-                      disabled={props.busy}
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      <Trash2 size={16} />
-                      영양값 삭제
-                    </button>
-                  )
-                ) : (
-                  <span className="small muted">9개 성분을 모두 입력해야 저장할 수 있어요.</span>
-                )}
+                    <span className="small muted">9개 성분을 모두 입력해야 저장할 수 있어요.</span>
+                  )}
 
-                <button type="submit" className="btn primary" disabled={props.busy}>
-                  <Save size={16} />
-                  영양값 저장
-                </button>
-              </div>
-            </form>
+                  <button type="submit" className="btn primary" disabled={props.busy}>
+                    <Save size={16} />
+                    영양값 저장
+                  </button>
+                </div>
+              </form>
+            </Modal>
           )}
         </section>
       )}

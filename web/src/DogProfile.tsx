@@ -25,7 +25,7 @@ import {
   getNonAllergyAvoids,
   sexLabels,
 } from './dogProfileMath'
-import { Modal } from './ui'
+import { DataList, Modal, type ListColumn } from './ui'
 import './dogProfile.css'
 
 function field(data: FormData, key: string) {
@@ -72,6 +72,7 @@ export default function DogProfile(p: Props) {
   const [view, setView] = useState<'owners' | 'dogs'>('owners')
   const [filter, setFilter] = useState('')
   const [ownerEdit, setOwnerEdit] = useState<Owner>()
+  const [detailOwnerId, setDetailOwnerId] = useState<string>()
   const [dogEdit, setDogEdit] = useState<Dog>()
   const [detailDogId, setDetailDogId] = useState<string>()
 
@@ -117,6 +118,111 @@ export default function DogProfile(p: Props) {
   const detailOwner = detailDog
     ? owners.find((o) => o.id === detailDog.ownerId || o.name === detailDog.owner)
     : undefined
+  const activeOwnerGroup = detailOwnerId
+    ? ownerGroups.find((g) => g.owner.id === detailOwnerId)
+    : undefined
+
+  const ownerColumns: ListColumn<{ owner: Owner; dogs: Dog[] }>[] = useMemo(() => [
+    {
+      key: 'name',
+      label: '보호자',
+      width: 'minmax(0, 1.2fr)',
+      mobileRole: 'primary',
+      sortValue: g => g.owner.name,
+      render: g => <span className="dl-title">{g.owner.name} 보호자님</span>,
+    },
+    {
+      key: 'contact',
+      label: '연락처',
+      width: '132px',
+      mobileRole: 'secondary',
+      render: g => <span className="dl-sub">{g.owner.contact || '연락처 미등록'}</span>,
+    },
+    {
+      key: 'dogs',
+      label: '강아지',
+      width: 'minmax(0, 1.6fr)',
+      mobileRole: 'meta',
+      render: g => (
+        <span className="dl-sub">
+          {g.dogs.length ? g.dogs.map(d => d.name).join(', ') : '등록된 강아지 없음'}
+        </span>
+      ),
+    },
+    {
+      key: 'count',
+      label: '마리 수',
+      width: '76px',
+      align: 'right',
+      mobileRole: 'right',
+      sortValue: g => g.dogs.length,
+      render: g => <b>{g.dogs.length}마리</b>,
+    },
+  ], [])
+
+  const dogColumns: ListColumn<Dog>[] = useMemo(() => [
+    {
+      key: 'name',
+      label: '강아지',
+      width: 'minmax(0, 1.4fr)',
+      mobileRole: 'primary',
+      sortValue: d => d.name,
+      render: d => {
+        const age = calcDogAge(d.birthDate, p.state.today)
+        return (
+          <>
+            <span className="dl-title">{d.name}</span>
+            <span className="dl-sub"> · {d.breed || '품종 미입력'}{age ? ` · ${age}` : ''}</span>
+          </>
+        )
+      },
+    },
+    {
+      key: 'owner',
+      label: '보호자',
+      width: 'minmax(0, 1.1fr)',
+      mobileRole: 'secondary',
+      sortValue: d => d.owner,
+      render: d => {
+        const owner = owners.find(o => o.id === d.ownerId || o.name === d.owner)
+        return <span className="dl-sub">{d.owner}님{owner?.contact ? ` · ${owner.contact}` : ''}</span>
+      },
+    },
+    {
+      key: 'weight',
+      label: '체중',
+      width: '96px',
+      align: 'right',
+      mobileRole: 'right',
+      sortValue: d => d.weight,
+      render: d => (
+        <b>
+          {d.weight}kg
+          {d.targetWeight ? <span className="dl-sub"> / {d.targetWeight}</span> : null}
+        </b>
+      ),
+    },
+    {
+      key: 'diet',
+      label: '식이·질환',
+      width: 'minmax(0, 1.3fr)',
+      mobileRole: 'rightSub',
+      render: d => {
+        const allergies = d.allergies ?? []
+        const avoids = getNonAllergyAvoids(d.avoid, allergies)
+        if (allergies.length > 0) {
+          return <span className="dl-status danger">알레르기 {allergies.map(ingName).join(', ')}</span>
+        }
+        if (avoids.length > 0) {
+          return <span className="dl-status warn">주의 {avoids.map(ingName).join(', ')}</span>
+        }
+        if (d.medicalNote?.trim()) {
+          return <span className="dl-status muted">질환 메모</span>
+        }
+        return <span className="dl-sub">특이 없음</span>
+      },
+    },
+  ], [owners, p.state.today, w.ingredients])
 
   return (
     <div className="dp stack">
@@ -177,181 +283,165 @@ export default function DogProfile(p: Props) {
 
       {/* 보호자별 목록 */}
       {view === 'owners' ? (
-        <div className="grid">
-          {!ownerGroups.length && <p className="card muted">조건에 맞는 보호자가 없어요.</p>}
-          {ownerGroups.map(({ owner, dogs }) => (
-            <section className="card stack" key={owner.id}>
-              <div className="between wrap">
-                <div className="mg-line">
-                  <h3>{owner.name} 보호자님</h3>
-                  <span className="pill demo">강아지 {dogs.length}마리</span>
-                </div>
-                {manager && (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={`${owner.name} 보호자 수정`}
-                    onClick={() => setOwnerEdit(owner)}
-                  >
-                    <Pencil size={17} />
-                  </button>
-                )}
-              </div>
-
-              <div className="dp-owner-meta">
-                <span className="row small muted tabular">
-                  <Phone size={14} />
-                  {owner.contact || '연락처 미등록'}
-                </span>
-                {owner.note && <p className="small muted mg-preserve">{owner.note}</p>}
-              </div>
-
-              <div className="dp-dog-sublist">
-                {dogs.map((d) => {
-                  const age = calcDogAge(d.birthDate, p.state.today)
-                  const allergies = d.allergies ?? []
-                  const avoids = getNonAllergyAvoids(d.avoid, allergies)
-                  return (
-                    <div key={d.id} className="dp-dog-row">
-                      <button
-                        type="button"
-                        className="dp-dog-row-main"
-                        onClick={() => setDetailDogId(d.id)}
-                      >
-                        <div className="dp-dog-row-head">
-                          <strong>{d.name}</strong>
-                          <span className="small muted tabular">
-                            {d.breed || '품종 미입력'}
-                            {age ? ` · ${age}` : ''} · {d.weight}kg
-                            {d.targetWeight ? ` (목표 ${d.targetWeight}kg)` : ''}
-                          </span>
-                        </div>
-                        <div className="dp-tag-row">
-                          {allergies.length > 0 && (
-                            <span className="pill warn">
-                              알레르기 · {allergies.map(ingName).join(', ')}
-                            </span>
-                          )}
-                          {avoids.length > 0 && (
-                            <span className="dp-caution-pill">
-                              주의 · {avoids.map(ingName).join(', ')}
-                            </span>
-                          )}
-                          {d.medicalNote?.trim() && (
-                            <span className="pill demo">질환 메모</span>
-                          )}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={`${d.name} 프로필 수정`}
-                        onClick={() => setDogEdit(d)}
-                      >
-                        <Pencil size={16} />
-                      </button>
-                    </div>
-                  )
-                })}
-                {!dogs.length && <p className="small muted">등록된 강아지가 없어요.</p>}
-              </div>
-
-              <button
-                type="button"
-                className="btn small dp-add-dog-btn"
-                onClick={() => setDogEdit(emptyDog(owner))}
-              >
-                <Plus size={15} />이 보호자에 강아지 추가
-              </button>
-            </section>
-          ))}
-        </div>
+        <DataList
+          ariaLabel="보호자 목록"
+          columns={ownerColumns}
+          items={ownerGroups}
+          rowKey={(g) => g.owner.id}
+          onRowClick={(g) => setDetailOwnerId(g.owner.id)}
+          empty="조건에 맞는 보호자가 없어요."
+        />
       ) : (
         /* 강아지 전체 목록 */
-        <div className="grid">
-          {!filteredDogs.length && <p className="card muted">조건에 맞는 강아지가 없어요.</p>}
-          {filteredDogs.map((d) => {
+        <DataList
+          ariaLabel="강아지 전체 목록"
+          columns={dogColumns}
+          items={filteredDogs}
+          rowKey={(d) => d.id}
+          rowClassName={(d) => (d.allergies?.length ? 'dl-tone-danger' : undefined)}
+          onRowClick={(d) => setDetailDogId(d.id)}
+          empty="조건에 맞는 강아지가 없어요."
+          renderMobile={(d) => {
             const age = calcDogAge(d.birthDate, p.state.today)
             const allergies = d.allergies ?? []
             const avoids = getNonAllergyAvoids(d.avoid, allergies)
-            const preferred = d.preferred ?? []
-            const owner = owners.find((o) => o.id === d.ownerId || o.name === d.owner)
             return (
-              <section className="card stack" key={d.id}>
-                <div className="between">
-                  <div className="mg-line">
-                    <h3>{d.name}</h3>
-                    <span className="muted small tabular">
-                      {d.breed || '품종 미입력'}
-                      {age ? ` · ${age}` : ''}
-                    </span>
+              <div className="dl-mobile">
+                <div className="dl-m-left">
+                  <div className="dl-m-primary">
+                    {d.name}
+                    <span className="dl-sub"> · {d.breed || '품종 미입력'}{age ? ` · ${age}` : ''}</span>
                   </div>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={`${d.name} 수정`}
-                    onClick={() => setDogEdit(d)}
-                  >
-                    <Pencil size={17} />
-                  </button>
-                </div>
-
-                <div className="between wrap small muted">
-                  <span>{d.owner} 보호자님</span>
-                  {owner?.contact && <span className="tabular">{owner.contact}</span>}
-                </div>
-
-                <div className="mg-data">
-                  <div>
-                    <span>현재 체중</span>
-                    <b>{d.weight}kg</b>
-                  </div>
-                  <div>
-                    <span>목표 체중</span>
-                    <b>{d.targetWeight ? `${d.targetWeight}kg` : '미설정'}</b>
-                  </div>
-                  <div>
-                    <span>활동량</span>
-                    <b>{d.activity ? activityLabels[d.activity] : '미입력'}</b>
+                  <div className="dl-m-secondary">
+                    <span>{d.owner} 보호자님</span>
+                    {allergies.length > 0 && (
+                      <>
+                        <span className="dl-m-sep">·</span>
+                        <span className="dl-danger-text">알레르기 {allergies.length}종</span>
+                      </>
+                    )}
+                    {allergies.length === 0 && avoids.length > 0 && (
+                      <>
+                        <span className="dl-m-sep">·</span>
+                        <span className="dl-warn-text">주의 {avoids.length}종</span>
+                      </>
+                    )}
                   </div>
                 </div>
+                <div className="dl-m-right">
+                  <div className="dl-m-right-main">{d.weight}kg</div>
+                  {d.targetWeight ? (
+                    <div className="dl-m-right-sub">목표 {d.targetWeight}kg</div>
+                  ) : d.medicalNote?.trim() ? (
+                    <div className="dl-m-right-sub">질환 메모</div>
+                  ) : null}
+                </div>
+                <ChevronRight className="dl-m-chevron" aria-hidden="true" />
+              </div>
+            )
+          }}
+        />
+      )}
 
-                {(allergies.length > 0 || avoids.length > 0 || preferred.length > 0) && (
-                  <div className="dp-tag-row">
-                    {allergies.map((id) => (
-                      <span key={'a-' + id} className="pill warn">
-                        알레르기 · {ingName(id)}
-                      </span>
-                    ))}
-                    {avoids.map((id) => (
-                      <span key={'v-' + id} className="dp-caution-pill">
-                        주의 · {ingName(id)}
-                      </span>
-                    ))}
-                    {preferred.map((id) => (
-                      <span key={'p-' + id} className="pill">
-                        선호 · {ingName(id)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {d.medicalNote?.trim() && (
-                  <p className="notice small">질환·병력 메모 · {d.medicalNote}</p>
-                )}
-
+      {/* 보호자 상세 모달 */}
+      {activeOwnerGroup && (
+        <Modal
+          title={`${activeOwnerGroup.owner.name} 보호자님`}
+          onClose={() => setDetailOwnerId(undefined)}
+        >
+          <div className="stack">
+            <div className="between wrap">
+              <span className="row small muted tabular">
+                <Phone size={14} />
+                {activeOwnerGroup.owner.contact || '연락처 미등록'}
+              </span>
+              {manager && (
                 <button
                   type="button"
-                  className="btn block"
-                  onClick={() => setDetailDogId(d.id)}
+                  className="btn small"
+                  onClick={() => {
+                    const target = activeOwnerGroup.owner
+                    setDetailOwnerId(undefined)
+                    setOwnerEdit(target)
+                  }}
                 >
-                  상세 프로필 · 이력 보기
-                  <ChevronRight size={16} />
+                  <Pencil size={15} />보호자 수정
                 </button>
-              </section>
-            )
-          })}
-        </div>
+              )}
+            </div>
+            {activeOwnerGroup.owner.note && (
+              <p className="notice small mg-preserve">{activeOwnerGroup.owner.note}</p>
+            )}
+
+            <div className="dp-dog-sublist">
+              {activeOwnerGroup.dogs.map((d) => {
+                const age = calcDogAge(d.birthDate, p.state.today)
+                const allergies = d.allergies ?? []
+                const avoids = getNonAllergyAvoids(d.avoid, allergies)
+                return (
+                  <div key={d.id} className="dp-dog-row">
+                    <button
+                      type="button"
+                      className="dp-dog-row-main"
+                      onClick={() => {
+                        setDetailOwnerId(undefined)
+                        setDetailDogId(d.id)
+                      }}
+                    >
+                      <div className="dp-dog-row-head">
+                        <strong>{d.name}</strong>
+                        <span className="small muted tabular">
+                          {d.breed || '품종 미입력'}
+                          {age ? ` · ${age}` : ''} · {d.weight}kg
+                          {d.targetWeight ? ` (목표 ${d.targetWeight}kg)` : ''}
+                        </span>
+                      </div>
+                      <div className="dp-tag-row">
+                        {allergies.length > 0 && (
+                          <span className="pill warn">
+                            알레르기 · {allergies.map(ingName).join(', ')}
+                          </span>
+                        )}
+                        {avoids.length > 0 && (
+                          <span className="dp-caution-pill">
+                            주의 · {avoids.map(ingName).join(', ')}
+                          </span>
+                        )}
+                        {d.medicalNote?.trim() && <span className="pill demo">질환 메모</span>}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`${d.name} 프로필 수정`}
+                      onClick={() => {
+                        setDetailOwnerId(undefined)
+                        setDogEdit(d)
+                      }}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  </div>
+                )
+              })}
+              {!activeOwnerGroup.dogs.length && (
+                <p className="small muted">등록된 강아지가 없어요.</p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const targetOwner = activeOwnerGroup.owner
+                setDetailOwnerId(undefined)
+                setDogEdit(emptyDog(targetOwner))
+              }}
+            >
+              <Plus size={16} />이 보호자에 강아지 추가
+            </button>
+          </div>
+        </Modal>
       )}
 
       {/* 보호자 등록/수정 모달 (대표·관리자 전용) */}
