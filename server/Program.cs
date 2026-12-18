@@ -18,12 +18,15 @@ builder.Services.AddSingleton<IReceiptReader, MockReceiptReader>();
 AutomationSetup.AddAutomation(builder);
 IntegrationSetup.AddIntegrations(builder);
 BackupSetup.AddBackup(builder);
+builder.Services.AddSingleton<RecordingFiles>();
 var app = builder.Build();
 var access = new LoginAccess(app.Environment, app.Configuration, app.Services.GetRequiredService<TimeProvider>());
-StoreSetup.InitStore(app, Seed.Create(Domain.KoreanDay(app.Services.GetRequiredService<TimeProvider>())));
+var createSeed = app.Services.GetService<Func<DateOnly, Workshop>>() ?? Seed.Create;
+StoreSetup.InitStore(app, createSeed(Domain.KoreanDay(app.Services.GetRequiredService<TimeProvider>())));
 
 if (access.Production)
     app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto });
+app.UseRouting();
 app.Use(async (context, next) =>
 {
     var request = context.Request;
@@ -39,7 +42,12 @@ app.Use(async (context, next) =>
             await Results.Json(new { message = "다른 사이트에서 보낸 요청입니다." }, statusCode:403).ExecuteAsync(context);
             return;
         }
-        if (!request.HasJsonContentType())
+        if (context.GetEndpoint()?.Metadata.GetMetadata<AudioLimit>() is { } audio)
+        {
+            var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+            if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = audio.Bytes;
+        }
+        else if (!request.HasJsonContentType())
         {
             await Results.BadRequest(new { message = "JSON 형식으로 다시 보내 주세요." }).ExecuteAsync(context);
             return;
@@ -51,6 +59,7 @@ app.Use(async (context, next) =>
         var (code,message) = ex switch
         {
             ArgumentException => (400,ex.Message),
+            BadHttpRequestException { StatusCode: 413 } => (413, "녹음 크기 한도를 초과했습니다."),
             JsonException or BadHttpRequestException or FormatException or OverflowException => (400,"입력값의 형식과 범위를 확인해 주세요."),
             _ => (500,"저장 상태를 확인할 수 없습니다. 새로고침 후 확인해 주세요.")
         };
@@ -61,7 +70,6 @@ app.Use(async (context, next) =>
 Phone.Setup(app);
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 AuthSetup.MapAuth(app, access);
@@ -72,6 +80,8 @@ AutomationSetup.MapAutomation(app);
 MockSetup.MapMock(app);
 
 var api = app.MapGroup("/api").RequireAuthorization();
+RecordingFiles.Map(api);
+var readOnlyOrders = app.Configuration.GetValue("Commerce:ReadOnly", true);
 decimal purchaseLimit = Math.Max(0,app.Configuration.GetValue("Purchases:Limit",200_000m));
 api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider clock, string? from, string? to) =>
 {
@@ -97,6 +107,8 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
             Ingredients = workshop.Ingredients.Select(i => i with { PackPrice = 0 }).ToList(),
             Owners = workshop.Owners.Select(Domain.MaskContact).ToList(),
             Catalog = [], Receipts = [],
+            CommerceOrders = workshop.CommerceOrders.Select(Domain.StaffOrder).ToList(),
+            ProductionRuns = workshop.ProductionRuns.Select(r => r with { Completion = Hide(r.Completion) }).ToList(),
             Products = workshop.Products.Select(p => p with { Price = 0 }).ToList(),
             Shipments = workshop.Shipments.Select(s => s with { UnitPrice = 0 }).ToList(),
             Tasks = workshop.Tasks.Where(Domain.StaffTask).ToList(),
@@ -145,6 +157,9 @@ api.MapPost("/receipts/preview", async (Store store, IReceiptReader reader, Json
 }).RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/integrations", async (Store store, IntegrationSync sync) => sync.Status((await store.Read()).Workshop))
     .RequireAuthorization(p => p.RequireRole("owner", "admin"));
+api.MapGet("/production/preview", async (Store store, TimeProvider clock, ClaimsPrincipal user,
+    string? runId, string? startDate, string? items) =>
+    Domain.PreviewRun((await store.Read()).Workshop, Domain.KoreanDay(clock), runId, startDate, items, user.IsInRole("staff")));
 api.MapGet("/production/monthly", async (Store store, string month) =>
     Domain.Monthly((await store.Read()).Workshop, month));
 api.MapGet("/reports/monthly", async (Store store, string month) =>
@@ -158,7 +173,8 @@ api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limi
 
 foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
     "owners","tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
-    "products","production/targets","mock/orders/{id}/ship",
+    "products","production/targets","mock/orders/{id}/ship", "daynotes","daynotes/{id}/delete",
+    "production/runs", "production/runs/{id}/cancel", "production/runs/{id}/complete",
     "commerce/orders/{id}/confirm","commerce/orders/{id}/invoice",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel","catalog","receipts/confirm",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
@@ -169,6 +185,8 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
         if (ctx.Request.Headers.TryGetValue("X-Mungs-Role",out var expectedRole)
             && ctx.User.FindFirstValue(ClaimTypes.Role) != expectedRole.ToString())
             return Results.Conflict(new { message="다른 창에서 계정이 변경됐어요." });
+        if (readOnlyOrders && action is "commerce/orders/{id}/confirm" or "commerce/orders/{id}/invoice" or "mock/orders/{id}/ship")
+            return Results.BadRequest(new { message = "주문 처리는 스마트스토어에서 진행해 주세요." });
         if (body.ValueKind != JsonValueKind.Object ||
             !body.TryGetProperty("revision",out var rev) || rev.ValueKind != JsonValueKind.Number ||
             !rev.TryGetInt32(out var revision) || revision < 1 ||

@@ -1,7 +1,8 @@
 namespace Mungs;
 
 public record CommerceOrder(string Id, string Product, int Quantity, string Status, DateTimeOffset ChangedAt,
-    string? Carrier = null, string? TrackingNumber = null);
+    string? Carrier = null, string? TrackingNumber = null, DateTimeOffset? OrderedAt = null,
+    string? OrdererName = null, string? OrdererPhone = null, string? ShippingRegion = null, decimal? Amount = null);
 public record OrderPage(List<CommerceOrder> Changes, string? NextPage);
 public record CommerceCommand(string Id, CommerceOrder Order);
 public record CalendarLink(string ExternalId, MockSetup.Event Event);
@@ -33,7 +34,11 @@ public sealed class MockCommerceClient : ICommerceClient
         new CommerceOrder(o.Id, o.Product, o.Quantity, o.Status switch
         {
             "주문접수" => "결제완료", "주문취소" => "취소", _ => o.Status
-        }, new DateTimeOffset(2020, 1, 1, 0, 0, o.Revision, TimeSpan.FromHours(9))));
+        }, new DateTimeOffset(2020, 1, 1, 0, 0, o.Revision, TimeSpan.FromHours(9)),
+        OrderedAt: new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.FromHours(9)),
+        OrdererName: o.Id switch { "M-001" => "김예지", "M-002" => "박하늘", "M-003" => "정가람", _ => "이봄" },
+        OrdererPhone: "010-****-0" + o.Id[2..], ShippingRegion: "가상시 가상구",
+        Amount: MockSetup.Catalog().Single(p => p.Name == o.Product).Price * o.Quantity));
 
     public void Publish(CommerceOrder change)
     {

@@ -79,7 +79,8 @@ public static partial class Domain
         }
 
         if (w.Bookings.Any(b => b.Date == tomorrow && b.Status == "planned") ||
-            w.Batches.Any(b => b.Date == tomorrow && b.Status == "planned"))
+            w.Batches.Any(b => b.Date == tomorrow && b.Status == "planned") ||
+            w.ProductionRuns.Any(r => r.StartDate == tomorrow && r.Status == "planned"))
             Add("prep", tomorrow, "내일 준비 확인", $"{tomorrow} 수업과 생산에 필요한 재료와 도구를 확인해 주세요.", "staff", today);
 
         foreach (var p in w.Purchases.Where(p => p.Status == Purchasing.Pending))

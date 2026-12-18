@@ -107,6 +107,7 @@ public sealed class IntegrationSync
     private readonly SyncChannel orders, events;
     private readonly TimeSpan overlap;
     private readonly int pageSize;
+    private readonly bool readOnly;
     private readonly List<CommerceOrder> buffer = [];
     private string? page;
     private bool restored;
@@ -118,6 +119,7 @@ public sealed class IntegrationSync
         this.commerce = commerce;
         this.calendar = calendar;
         this.log = log;
+        readOnly = config.GetValue("Commerce:ReadOnly", true);
         var settings = config.GetSection("Integrations");
         var capacity = Math.Clamp(settings.GetValue("Capacity", 60), 1, 10000);
         var refill = Math.Clamp(settings.GetValue("RefillPerSecond", 2m), 0.001m, 10000m);
@@ -172,6 +174,7 @@ public sealed class IntegrationSync
             // 저장된 명령만 전달한다. 저장 경합이나 중단 후에도 같은 명령 ID로 재시도한다.
             foreach (var command in w.PendingCommerce)
             {
+                if (readOnly) break;
                 if (!orders.Take()) return (w, false);
                 var o = command.Order;
                 if (o.Status == "발주확인") await commerce.Confirm(command.Id, o.Id, o.ChangedAt, stop);

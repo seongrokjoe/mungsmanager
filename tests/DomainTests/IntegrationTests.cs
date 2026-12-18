@@ -61,7 +61,7 @@ public class IntegrationTests
     [Fact]
     public void ImportedInvoiceConsumesOnceAndTerminalStatusCannotShipAgain()
     {
-        var w = Domain.Apply(Seed.Create(Day), "batches/batch-1/complete", JsonSerializer.SerializeToElement(new { }));
+        var w = Domain.Apply(LegacySeed.Create(Day), "batches/batch-1/complete", JsonSerializer.SerializeToElement(new { }));
         var paid = Order(w, "M-003");
         var confirmed = paid with { Status = "발주확인", ChangedAt = At };
         var shipped = confirmed with { Status = "출고", Carrier = "가상", TrackingNumber = "DEMO", ChangedAt = At.AddSeconds(1) };

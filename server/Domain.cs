@@ -13,6 +13,7 @@ public static partial class Domain
     {
         var dates = w.Bookings.Where(b => b.Status == "planned").Select(b => b.Date)
             .Concat(w.Batches.Where(b => b.Status == "planned").Select(b => b.Date))
+            .Concat(w.ProductionRuns.Where(r => r.Status == "planned").Select(r => r.EndDate))
             .Where(d => string.CompareOrdinal(d, from) < 0).Order(StringComparer.Ordinal).ToArray();
         if (dates.Length == 0) return null;
         var combined = Calculate(w, dates[0], to);
@@ -55,6 +56,9 @@ public static partial class Domain
             Add(b.Completion ?? kitchen.Weigh(b), b.Status, classes);
         foreach (var b in w.Batches.Where(b => InRange(b.Date) && b.Status != "cancelled"))
             Add(b.Completion ?? kitchen.Weigh(b), b.Status, production);
+        foreach (var run in w.ProductionRuns.Where(r => r.Status != "cancelled" &&
+            string.CompareOrdinal(r.StartDate, to) <= 0 && string.CompareOrdinal(r.EndDate, from) >= 0))
+            Add(run.Completion ?? kitchen.Weigh(run), run.Status, production);
 
         var needs = w.Ingredients.Select(i =>
         {
@@ -74,7 +78,8 @@ public static partial class Domain
             .SelectMany(b => kitchen.Parts(b.Menus, 1));
         var production = w.Batches.Where(b => b.Status == "planned")
             .SelectMany(b => kitchen.Parts(b.Menus, b.Quantity));
-        return Merge(classes.Concat(production));
+        var runs = w.ProductionRuns.Where(r => r.Status == "planned").SelectMany(r => kitchen.Parts(r.Menus, 1));
+        return Merge(classes.Concat(production).Concat(runs));
     }
 
     private static List<Part> Merge(IEnumerable<Part> parts) =>
@@ -104,6 +109,9 @@ public static partial class Domain
 
         public Sheet Weigh(Booking b) => Weigh(b.Id, b.Menus, 1, dogs[b.DogId]);
         public Sheet Weigh(Batch b) => Weigh(b.Id, b.Menus, b.Quantity);
+        public Sheet Weigh(ProductionRun run) => Weigh(run.Id, run.Menus, 1);
+        public Sheet WeighRun(string id, List<RunItem> items) =>
+            Weigh(id, items.Select(i => new Menu(i.RecipeId, i.Version, i.Scale)).ToList(), 1);
         public decimal Cost(Recipe recipe) =>
             Weigh(recipe.Id, [new(recipe.Id, recipe.Version, 1)], 1).Cost;
 

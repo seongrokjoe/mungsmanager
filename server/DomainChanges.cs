@@ -36,7 +36,9 @@ public static partial class Domain
         var next = action.Split('/') switch
         {
             ["ingredients"] => SaveIngredient(InitializeCatalog(w), Read<Ingredient>("ingredient"),
-                payload.GetProperty("ingredient").TryGetProperty("loss", out _), actor, now ?? DateTimeOffset.UtcNow),
+                payload.GetProperty("ingredient"), actor, now ?? DateTimeOffset.UtcNow),
+            ["daynotes"] => SaveDayNote(w, Read<NoteInput>("note"), actor, now ?? DateTimeOffset.UtcNow),
+            ["daynotes", var id, "delete"] => DeleteDayNote(w, id),
             ["catalog"] => SaveCatalog(InitializeCatalog(w), Read<SupplierProduct>("product"),
                 CatalogSource(Read<CatalogInput>()), now ?? DateTimeOffset.UtcNow),
             ["stock"] => Stock(w, Read<StockChange>(), actor),
@@ -44,7 +46,11 @@ public static partial class Domain
             ["owners"] => SaveOwner(w, Read<Owner>("owner"), payload.GetProperty("owner")),
             ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe"), payload.GetProperty("recipe").TryGetProperty("yield", out _)),
             ["bookings"] => SaveBooking(w, Read<Booking>("booking")),
-            ["products"] => SaveProduct(w, Read<SalesProduct>("product")),
+            ["products"] => SaveProduct(w, Read<ProductInput>("product")),
+            ["production", "runs"] => SaveRun(w, Read<RunInput>("run")),
+            ["production", "runs", var id, "cancel"] => CloseRun(w, id, false, null, actor, now ?? DateTimeOffset.UtcNow),
+            ["production", "runs", var id, "complete"] => CloseRun(w, id, true,
+                payload.TryGetProperty("items", out _) ? Read<List<ProducedInput>>("items") : null, actor, now ?? DateTimeOffset.UtcNow),
             ["production", "targets"] => SaveTarget(w, Read<ProductionTarget>("target")),
             ["mock", "orders", var id, "ship"] => Ship(w, id, today ?? Seed.Today),
             ["batches"] => SaveBatch(w, Read<BatchInput>("batch")),
@@ -56,7 +62,7 @@ public static partial class Domain
         };
 
         // 한 건의 과도한 입력으로 이후 기간별 장보기 목록 계산이 불가능해지지 않도록 검사한다.
-        if (action is "bookings" or "batches" or "ingredients" or "catalog")
+        if (action is "bookings" or "batches" or "ingredients" or "catalog" or "production/runs")
         {
             var ingredients = next.Ingredients.ToDictionary(i => i.Id);
             foreach (var part in Reserved(next))
@@ -93,10 +99,12 @@ public static partial class Domain
     private static List<T> Put<T>(List<T> list, T? previous, T item) where T : class =>
         previous is null ? [..list, item] : list.Select(x => ReferenceEquals(x, previous) ? item : x).ToList();
 
-    private static Workshop SaveIngredient(Workshop w, Ingredient i, bool hasLoss, string actor, DateTimeOffset now)
+    private static Workshop SaveIngredient(Workshop w, Ingredient i, JsonElement fields, string actor, DateTimeOffset now)
     {
         var old = Previous(w.Ingredients, i.Id, x => x.Id);
         Require(i.Loss is >= 0 and <= 0.9m, "손질 손실률은 0 이상 0.9 이하로 입력해 주세요.");
+        var category = fields.TryGetProperty("category", out _) ? i.Category : old?.Category ?? "other";
+        Require(category is "meat" or "grain" or "vegetable" or "other", "재료 분류를 확인해 주세요.");
         var name = Text(i.Name, "재료명");
         if (old != null && old.Name != name)
             Require(!w.Recipes.Any(r => r.Parts.Any(p => p.IngredientId == old.Id))
@@ -110,7 +118,8 @@ public static partial class Domain
         var saved = i with
         {
             Id = Id(i.Id), Name = name,
-            Loss = hasLoss ? i.Loss : old?.Loss ?? 0,
+            Category = category,
+            Loss = fields.TryGetProperty("loss", out _) ? i.Loss : old?.Loss ?? 0,
             Unassigned = old?.Unassigned ?? i.Stock,
             Stock = old?.Stock ?? Measure(i.Stock, "보유량", true),
             Incoming = old?.Incoming ?? Measure(i.Incoming, "입고 예정량", true),

@@ -7,7 +7,7 @@ public class ForecastTests : Fixtures
     [Fact]
     public void EarlierReservationsCannotBeReusedOnTheNextDay()
     {
-        var w = Seed.Create(new DateOnly(2026,12,31));
+        var w = LegacySeed.Create(new DateOnly(2026,12,31));
         Assert.Equal(0, Domain.Calculate(w, Next, Next).Needs.Single(n=>n.IngredientId=="chicken").Shortage);
         var projection = Domain.Forecast(w, Next, Next)!;
         Assert.Equal(3, projection.Count);

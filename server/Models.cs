@@ -4,6 +4,7 @@ public record Ingredient(string Id, string Name, decimal Stock, decimal Safety, 
 {
     public decimal Unassigned { get; init; } = Stock;
     public IngredientNutrition? Nutrition { get; init; }
+    public string Category { get; init; } = Domain.InferCategory(Name);
 }
 public record StockLot(string Id, string IngredientId, decimal Remaining, string ReceivedAt, string? ExpiresAt, string LotNote);
 public record StockMovement(string At, string IngredientId, string? LotId, decimal Delta, string Kind,
@@ -16,7 +17,20 @@ public record Consultation(string Id, string BookingId, string Notes, decimal? W
 public record WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor);
 public record Booking(string Id, string Date, string Time, string DogId, string Staff, string Note, string Status, List<Menu> Menus, Sheet? Completion = null);
 public record Batch(string Id, string Date, string Name, int Quantity, string Status, List<Menu> Menus, Sheet? Completion = null, string? ProductId = null);
-public record SalesProduct(string Id, string Name, decimal Price, List<Menu> Menus, bool Active = true);
+public record SalesProduct(string Id, string Name, decimal Price, List<Menu> Menus, bool Active = true)
+{
+    public string? RecipeId { get; init; } = Menus is [var menu] ? menu.RecipeId : null;
+    public int? UnitsPerBatch { get; init; } = Menus is [{ Scale: > 0 } single]
+        ? (int)Math.Max(1, decimal.Floor(1 / single.Scale)) : null;
+}
+public record DayNote(string Id, string Date, string Text, string Actor, DateTimeOffset UpdatedAt);
+public record RunItem(string ProductId, string RecipeId, int Version, int UnitsPerBatch, int TargetQuantity,
+    decimal Scale, int ExpectedQuantity, int? ProducedQuantity = null);
+public record ProductionRun(string Id, string Name, string StartDate, string EndDate, string Status,
+    List<RunItem> Items, string Note, Sheet? Completion = null, DateTimeOffset? CompletedAt = null)
+{
+    internal List<Menu> Menus => Items.Select(i => new Menu(i.RecipeId, i.Version, i.Scale)).ToList();
+}
 public record ProductionTarget(string ProductId, string Month, int Quantity);
 public record FinishedLot(string Id, string? ProductId, string ProductName, string ProducedAt, int Quantity,
     int Remaining, string? ExpiresAt, string BatchId);
@@ -29,6 +43,8 @@ public record WorkTask(string Id, string Title, string Detail, string? Assignee,
 public record Alert(string Kind, string Severity, string Title, string Content, string RelatedId, string Screen);
 public partial record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<Dog> Dogs, List<Booking> Bookings, List<Batch> Batches)
 {
+    public List<DayNote> DayNotes { get; init; } = [];
+    public List<ProductionRun> ProductionRuns { get; init; } = [];
     public List<Purchase> Purchases { get; init; } = [];
     public List<SupplierProduct> Catalog { get; init; } = [];
     public List<PriceChange> PriceHistory { get; init; } = [];
