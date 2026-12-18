@@ -162,6 +162,42 @@ public sealed partial class WorkshopApiTests
         return content;
     }
 
+    [Theory]
+    [InlineData("audio/x-m4a", "mp4", "audio/mp4")]
+    [InlineData("audio/m4a", "mp4", "audio/mp4")]
+    [InlineData("audio/aac", "mp4", "audio/mp4")]
+    [InlineData("audio/x-wav", "wav", "audio/wav")]
+    [InlineData("audio/wave", "wav", "audio/wav")]
+    [InlineData("audio/vnd.wave", "wav", "audio/wav")]
+    [InlineData("audio/mp3", "mp3", "audio/mpeg")]
+    public async Task V11AudioAliasesUseStandardPlaybackType(string alias, string extension, string standard)
+    {
+        UseV11();
+        using var client = await SignedIn("staff");
+        byte[] sample = [1, 2, 3];
+        var uploaded = await client.PostAsync(Recordings + "/upload?bookingId=class-1", AudioBytes(sample, alias));
+        await Check(uploaded, OK);
+        var started = await client.PostAsJsonAsync(Recordings, new { bookingId = "class-1", contentType = alias });
+        await Check(started, OK);
+        var id = (await started.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        var path = $"{Recordings}/{id}";
+        await Check(await client.PostAsync(path + "/chunk?seq=0", AudioBytes(sample, alias)), OK);
+        await Check(await client.PostAsync(path + "/chunk?seq=0", AudioBytes(sample, standard)), OK);
+        await Check(await client.PostAsJsonAsync(path + "/finish", new { durationSeconds = 1 }), OK);
+        var list = await client.GetFromJsonAsync<JsonElement>(Recordings + "?bookingId=class-1");
+        Assert.Equal(2, list.GetArrayLength());
+        foreach (var item in list.EnumerateArray())
+        {
+            var key = item.GetProperty("id").GetString();
+            Assert.Equal(standard, item.GetProperty("contentType").GetString());
+            Assert.True(File.Exists(Path.Combine(directory.FullName, "recordings", "class-1", $"{key}.{extension}")));
+            using var playback = await client.GetAsync($"{Recordings}/{key}/file");
+            await Check(playback, OK);
+            Assert.Equal(standard, playback.Content.Headers.ContentType?.ToString());
+            Assert.Equal(sample, await playback.Content.ReadAsByteArrayAsync());
+        }
+    }
+
     [Fact]
     public async Task V11AudioSequenceReplayRangeAndDelete()
     {
