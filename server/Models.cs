@@ -29,6 +29,9 @@ public record Alert(string Kind, string Severity, string Title, string Content, 
 public record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<Dog> Dogs, List<Booking> Bookings, List<Batch> Batches)
 {
     public List<Purchase> Purchases { get; init; } = [];
+    public List<SupplierProduct> Catalog { get; init; } = [];
+    public List<PriceChange> PriceHistory { get; init; } = [];
+    public List<ConfirmedReceipt> Receipts { get; init; } = [];
     public List<Consultation> Consultations { get; init; } = [];
     public List<WeightLog> WeightLogs { get; init; } = [];
     public List<StockLot> Lots { get; init; } = [];
@@ -52,4 +55,9 @@ public record Sheet(string Id, List<Part> Parts, decimal Cost, List<string> Warn
     public List<List<Part>>? RawByMenu { get; init; } = ByMenu;
 }
 public record Need(string IngredientId, decimal Classes, decimal Production, decimal Required, decimal Shortage, int Packs, decimal Amount);
-public record Plan(List<Sheet> Sheets, List<Need> Needs, decimal Cost, decimal Amount);
+public record Plan(List<Sheet> Sheets, List<Need> Needs, decimal Cost, decimal Amount)
+{
+    public List<PurchaseLine> PurchaseLines { get; init; } = [];
+    public List<SupplierTotal> SupplierTotals { get; init; } = [];
+    public List<UnavailableItem> Unavailable { get; init; } = [];
+}

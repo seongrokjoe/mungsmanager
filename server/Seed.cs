@@ -46,6 +46,6 @@ public static class Seed
             new("batch-1",Day(0),"단호박 한입볼 소포장",6,"planned",[new("muffin",1,0.25m)]),
             new("batch-2",Day(2),"오리 화식 1팩",10,"planned",[new("duck-bowl",1,0.25m)])
         ]);
-        return Domain.InitializeProduction(workshop, today);
+        return Domain.InitializeCatalog(Domain.InitializeProduction(workshop, today));
     }
 }

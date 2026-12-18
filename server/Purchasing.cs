@@ -2,11 +2,22 @@ using System.Text.Json;
 
 namespace Mungs;
 
-public record PurchaseLine(string IngredientId, string Supplier, decimal PackGrams, decimal PackPrice, int Packs);
+public record PurchaseLine(string IngredientId, string Supplier, decimal PackGrams, decimal PackPrice, int Packs,
+    string? ProductId = null, string Name = "", int LeadDays = 0, int Priority = 1,
+    decimal ShippingFee = 0, decimal FreeShippingThreshold = 0, string Reason = "")
+{
+    public decimal Subtotal => PackPrice * Packs;
+}
+public record SupplierTotal(string Supplier, decimal Subtotal, decimal ShippingFee, decimal FreeShippingThreshold,
+    decimal Remaining, decimal Amount, string Reason);
+public record UnavailableItem(string IngredientId, string Reason);
 public record Purchase(string Id, string From, string To, string Actor, string Status,
-    List<PurchaseLine> Lines, decimal Amount, string? DecidedBy = null);
+    List<PurchaseLine> Lines, decimal Amount, string? DecidedBy = null)
+{
+    public List<SupplierTotal> SupplierTotals { get; init; } = [];
+}
 
-public static class Purchasing
+public static partial class Purchasing
 {
     public const string Pending = "ApprovalRequired";
     public static Workshop Change(Workshop w, string path, JsonElement body, string actor, decimal limit)
@@ -31,7 +42,8 @@ public static class Purchasing
         if (approve)
         {
             var current = Quote(w,request.From,request.To,actor);
-            if (!request.Lines.SequenceEqual(current.Lines))
+            if (request.Amount != current.Amount || request.Lines.Count != current.Lines.Count ||
+                !request.Lines.Zip(current.Lines, SameQuote).All(equal => equal))
                 throw new ArgumentException("수량이나 상품 정보가 바뀌었어요. 기존 요청을 취소하고 다시 요청해 주세요.");
             if (request.Amount>limit) throw new ArgumentException("건별 승인 한도를 초과했어요. 요청을 취소하고 구매 계획을 확인해 주세요.");
         }
@@ -50,14 +62,26 @@ public static class Purchasing
     private static Purchase Quote(Workshop w, string from, string to, string actor)
     {
         var plan=Domain.Calculate(w,from,to);
-        var lines=plan.Needs.Where(n=>n.Packs>0).Select(n=>{
-            var i=w.Ingredients.Single(i=>i.Id==n.IngredientId);
-            return new PurchaseLine(i.Id,i.Supplier,i.PackGrams,i.PackPrice,n.Packs);
-        }).ToList();
-        return new(Guid.NewGuid().ToString("N"),from,to,actor,Pending,lines,plan.Amount);
+        if (plan.Unavailable.Count > 0)
+            throw new ArgumentException("구매할 수 없는 재료가 있어요. 대체 상품을 확인해 주세요.");
+        return new(Guid.NewGuid().ToString("N"),from,to,actor,Pending,plan.PurchaseLines,plan.Amount)
+            { SupplierTotals = plan.SupplierTotals };
     }
+
+    private static bool SameQuote(PurchaseLine saved, PurchaseLine current)
+    {
+        // v1 대기 건은 기존 기본 상품에 한해 당시 저장한 필드를 대조한다.
+        if (saved.ProductId == null)
+            return current.ProductId == "default-" + saved.IngredientId &&
+                saved == new PurchaseLine(current.IngredientId, current.Supplier, current.PackGrams, current.PackPrice, current.Packs);
+        return saved == current with { Reason = saved.Reason };
+    }
+
+    public static PurchaseLine HidePrice(PurchaseLine line) =>
+        line with { PackPrice = 0, ShippingFee = 0, FreeShippingThreshold = 0 };
+
     public static Purchase HidePrice(Purchase p) => p with
     {
-        Amount=0, Lines=p.Lines.Select(l=>l with { PackPrice=0 }).ToList()
+        Amount=0, Lines=p.Lines.Select(HidePrice).ToList(), SupplierTotals=[]
     };
 }

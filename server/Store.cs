@@ -92,7 +92,7 @@ public sealed class Store(WorkshopDb db)
             var created = await db.WorkshopRevisions.OrderBy(row => row.Revision).Select(row => row.At).FirstAsync(cancellationToken);
             workshop = Domain.InitializeProduction(workshop, DateOnly.FromDateTime(created.AddHours(9)));
         }
-        return (latest.Revision, workshop);
+        return (latest.Revision, Domain.InitializeCatalog(workshop));
     }
 
     public async Task<int> Change(int revision, string requestId, string actor, string action,

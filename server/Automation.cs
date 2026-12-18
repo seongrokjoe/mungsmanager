@@ -250,7 +250,7 @@ internal sealed class WorkshopWorker : BackgroundService
         var prefix = $"{date[5..].Replace('-', '/')} · 수업 {classes.Count}팀";
         if (warnings > 0) prefix += $" · 식이 확인 {warnings}팀";
         if (!tomorrow)
-            return $"{prefix} · 생산 {batches.Count}건 · 구매 필요 {plan.Needs.Count(n => n.Packs > 0)}종";
+            return $"{prefix} · 생산 {batches.Count}건 · 구매 필요 {plan.Needs.Count(n => n.Shortage > 0)}종";
         if (classes.Count == 0) return $"{prefix} · 준비할 수업이 없어요.";
         var names = workshop.Ingredients.ToDictionary(i => i.Id, i => i.Name);
         var amounts = plan.Needs.Where(n => n.Classes > 0)
