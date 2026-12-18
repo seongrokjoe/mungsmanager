@@ -18,7 +18,7 @@ export default function PurchaseQueue({state,session,mutate,busy,from,to}:Props)
   }
   if(!w.purchases.length&&!shopping.length)return null
   return <section className="stack card no-print">
-    <div className="between wrap"><h2>구매 요청</h2><span className="pill warn">승인 대기 {pending.length}건</span></div>
+    <div className="between wrap"><h2>구매 요청</h2><span className={'pill '+(pending.length?'warn':'demo')}>승인 대기 {pending.length}건</span></div>
     <p className="small muted">모든 기간의 요청을 보여 드려요. 체험용 승인은 입고 예정량에만 반영되며 주문이나 결제는 진행하지 않아요.</p>
     {!!shopping.length&&(overlap?<p className="notice">현재 목록과 겹치는 요청이 승인 대기 중이에요.</p>:
       <button className="btn primary" disabled={busy} onClick={()=>mutate('/api/purchases',{from,to},'선택 기간의 구매 요청을 등록했어요.')}>선택 기간 {shopping.length}종 승인 요청</button>)}

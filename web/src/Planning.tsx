@@ -44,8 +44,8 @@ function Shopping(props:Props) {
         <h2>{prices?won(plan.amount):stores.length+'곳'} <small>{prices?'예상 결제액':'구매처'}</small></h2>
       </div>
       {!!shopping.length&&<div className="row no-print">
-        <button className="btn" onClick={copy}><ClipboardCopy size={18}/>목록 복사</button>
-        <button className="icon-btn" onClick={()=>window.print()} aria-label="장보기 인쇄"><Printer size={19}/></button>
+        <button className="btn" onClick={copy}><ClipboardCopy size={17}/>목록 복사</button>
+        <button className="icon-btn desktop-print" onClick={()=>window.print()} aria-label="장보기 인쇄"><Printer size={18}/></button>
       </div>}
     </div>
     <p className="small muted">선택 기간의 예정 수업과 생산에 안전재고를 더하고 보유량 및 입고 예정량을 뺐어요. 배송비는 제외한 금액이며 실제 주문은 진행되지 않아요.</p>
@@ -83,7 +83,7 @@ function Weighing({sheet:s,w,prices}:{sheet:Sheet;w:Workshop;prices:boolean}) {
   const activity=booking??batch!
   const title=dog?dog.name+' · '+dog.owner+'님':batch?.name+' '+batch?.quantity+'개'
   return <section className="card stack">
-    <div className="between"><h3>{title}</h3><span className="pill">{batch?'생산':'수업'} {statusText[activity.status]}</span></div>
+    <div className="between wrap"><h3>{title}</h3><span className="pill">{batch?'생산':'수업'} {statusText[activity.status]}</span></div>
     <p className="muted small">{shortDate(activity.date)} {booking&&booking.time+' · '+booking.staff}</p>
     {!!s.warnings.length&&<p className="warning">식이 주의 · {s.warnings.join(', ')} 포함</p>}
     {booking?.note&&<p className="notice">{booking.note}</p>}
@@ -112,11 +112,11 @@ function Prep({state:{workshop:w,plan},go,session}:Props) {
         <button className={view==='bookings'?'selected':''} onClick={()=>choose('bookings')}>고객별 계량</button>
         <button className={view==='batches'?'selected':''} onClick={()=>choose('batches')}>생산별 계량</button>
       </div>
-      <button className="icon-btn no-print" aria-label="준비표 인쇄" onClick={()=>window.print()}><Printer size={19}/></button>
+      <button className="icon-btn no-print desktop-print" aria-label="준비표 인쇄" onClick={()=>window.print()}><Printer size={18}/></button>
     </div>
     {view==='all'?<>
       <section className="card stack">
-        <div className="between"><h2>준비 재료 {needs.length}종</h2>{prices&&<b>재료비 {won(plan.cost)}</b>}</div>
+        <div className="between wrap"><h2>준비 재료 {needs.length}종</h2>{prices&&<b className="tabular">재료비 {won(plan.cost)}</b>}</div>
         <p className="muted small">기간 내 예정된 수업과 판매용 생산을 합산했어요. 완료한 일정은 개별 계량표에서 볼 수 있어요.</p>
         {needs.length?<div className="requirements">
           <div><span>재료</span><span>수업</span><span>생산</span><span>합계</span></div>

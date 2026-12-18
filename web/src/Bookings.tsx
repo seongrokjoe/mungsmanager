@@ -29,20 +29,23 @@ export function Dashboard(props:ScheduleProps) {
   ] as const
   return <div className="stack dashboard">
     <section className="hero">
-      <div>
-        <div className="hero-date row"><CalendarDays size={17}/>{shortDate(today)}</div>
+      <div className="hero-meta">
+        <div className="hero-date row"><CalendarDays size={15}/>{shortDate(today)}</div>
         <h2>{count ? <>오늘은 <em>{count}팀</em>과 함께해요</>:bookings.length?'오늘도 수고하셨어요':'오늘은 수업이 없어요'}</h2>
-        <button className="btn primary" onClick={()=>go('prep')}><CookingPot size={19}/>준비표 보기<ArrowRight size={16}/></button>
       </div>
-      <img src="/chef.svg" alt=""/>
+      <button className="btn primary" onClick={()=>go('prep')}><CookingPot size={17}/>준비표 보기<ArrowRight size={15}/></button>
     </section>
     <div className="stats">
       {items.map(([page,Icon,label,n,unit])=>
-        <button key={page} className={'stat '+page} onClick={()=>go(page)}>
-          <span className="stat-icon"><Icon/></span>
-          <span className="stat-label">{label}</span>
-          <span className="stat-value"><b>{n}</b>{unit}</span>
-          <ChevronRight size={18}/>
+        <button key={page} className={'stat '+page+(page==='shopping'&&n>0?' alert':'')} onClick={()=>go(page)}>
+          <div className="stat-top">
+            <span className="stat-label">{label}</span>
+            <span className="stat-icon"><Icon/></span>
+          </div>
+          <div className="stat-bottom">
+            <span className="stat-value"><b>{n}</b>{unit}</span>
+            <ChevronRight className="stat-arrow"/>
+          </div>
         </button>)}
     </div>
     <div className="overview">
@@ -166,7 +169,7 @@ function BookingDetails(props:Editing) {
       <p className="muted">{dog.breed} {dog.weight}kg{dog.note?' · '+dog.note:''}</p>
       {b.note&&<p className="notice">{b.note}</p>}
       {!!sheet?.warnings.length&&<p className="warning">식이 주의 재료가 포함되어 있어요. 보호자와 {sheet.warnings.join(', ')} 사용 여부를 확인하세요.</p>}
-      {b.menus.map(m=><div className="between" key={m.recipeId}>
+      {b.menus.map(m=><div className="between tabular" key={m.recipeId}>
         <b>{recipeFor(w,m).name} <small className="muted">v{m.version}</small></b><b>{m.scale}배</b>
       </div>)}
       {sheet&&<div className="weights">

@@ -28,9 +28,33 @@ export function Modal({title, onClose, children}: { title:string; onClose:()=>vo
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    const before = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { dialog.close(); document.body.style.overflow = before }
+    const scrollY = window.scrollY
+    const root = document.documentElement
+    const body = document.body
+    const prev = {
+      rootOverflow: root.style.overflow,
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+    }
+    root.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    return () => {
+      dialog.close()
+      root.style.overflow = prev.rootOverflow
+      body.style.overflow = prev.overflow
+      body.style.position = prev.position
+      body.style.top = prev.top
+      body.style.left = prev.left
+      body.style.right = prev.right
+      window.scrollTo(0, scrollY)
+    }
   }, [])
   return <dialog aria-label={title} ref={ref} onCancel={e => { e.preventDefault(); onClose() }} onClick={e=>{if(e.target===e.currentTarget) onClose()}}>
     <div className="modal-body">
