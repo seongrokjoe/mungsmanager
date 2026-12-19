@@ -350,6 +350,12 @@ export default function DogProfile(p: Props) {
           rowClassName={(g) => (g.reviewFlags.length > 0 ? 'dl-tone-warn' : undefined)}
           onRowClick={(g) => setDetailOwnerId(g.owner.id)}
           empty="조건에 맞는 보호자가 없어요."
+          footer={
+            <>
+              <span>보호자 합계</span>
+              <span className="tabular">{ownerGroups.length}명 · 강아지 {ownerGroups.reduce((s, g) => s + g.dogs.length, 0)}마리</span>
+            </>
+          }
           renderMobile={(g) => (
             <div className="dl-mobile">
               <div className="dl-m-left">
@@ -382,6 +388,12 @@ export default function DogProfile(p: Props) {
           rowClassName={(d) => (d.allergies?.length ? 'dl-tone-danger' : undefined)}
           onRowClick={(d) => setDetailDogId(d.id)}
           empty="조건에 맞는 강아지가 없어요."
+          footer={
+            <>
+              <span>등록 강아지 합계</span>
+              <span className="tabular">{filteredDogs.length}마리</span>
+            </>
+          }
           renderMobile={(d) => {
             const age = calcDogAge(d.birthDate, p.state.today)
             const allergies = d.allergies ?? []

@@ -1,32 +1,40 @@
+/* ==========================================================================
+   재고 · 레시피 · 변경 이력 화면 (장부 Ledger 스타일, styles.css 토큰만 사용)
+   ========================================================================== */
 .mg { min-width: 0; overflow-wrap: anywhere }
 .mg .grid { align-items: start }
-.mg-filter { flex: 1 1 160px; min-width: 120px; position: relative }
-.mg .mg-filter input[type=search] { padding-left: 40px }
-.mg-filter svg { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: var(--muted); pointer-events: none }
+.mg-filter { flex: 1 1 180px; min-width: 140px; position: relative }
+.mg .mg-filter input[type=search] { padding-left: 30px }
+.mg-filter svg { position: absolute; top: 50%; left: 4px; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none }
 
 .mg-summary {
-  padding: 10px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius);
   gap: 8px;
 }
 .mg-summary-counts {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .mg-filter-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 6px;
 }
 
-.mg-details { border-top: 1px solid var(--line); padding-top: 12px }
+.mg-details { border-top: 1px solid var(--rule); padding-top: 10px }
 .mg-details summary {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
   color: var(--ink-secondary);
@@ -34,22 +42,35 @@
   display: flex;
   align-items: center;
 }
-.mg-details[open] summary { margin-bottom: 6px; color: var(--pine) }
+.mg-details[open] summary { margin-bottom: 6px; color: var(--vermilion) }
 
+/* 상자 없는 3열 장부 요약 수치 띠 */
 .mg-data {
   display: flex;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--paper);
-  border: 1px solid var(--line);
+  gap: 0;
+  padding: 10px 0;
+  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
 }
-.mg-data > div { flex: 1; min-width: 0; display: grid; gap: 4px; font-variant-numeric: tabular-nums }
-.mg-data span { font-size: 12px; color: var(--muted); font-weight: 500 }
-.mg-data b { font-size: 15px; font-weight: 650; color: var(--ink); overflow-wrap: anywhere }
-.mg-low { color: var(--clay) !important }
+.mg-data > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  padding: 0 12px;
+  border-right: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.mg-data > div:first-child { padding-left: 0 }
+.mg-data > div:last-child { border-right: 0; padding-right: 0 }
+.mg-data span { font-size: var(--text-xs); letter-spacing: 0.04em; color: var(--ink-muted); font-weight: 600 }
+.mg-data b { font-family: var(--font-serif); font-size: 17px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere }
+.mg-low { color: var(--vermilion) !important }
 
-.mg-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.mg-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
 .mg-fields > * { min-width: 0 }
 
 .mg-choice {
@@ -62,102 +83,124 @@
   padding: 4px 0;
   color: var(--ink-secondary);
 }
-.mg-choice input { width: 18px; height: 18px; accent-color: var(--pine) }
+.mg-choice input { width: 17px; height: 17px; accent-color: var(--ink) }
 
 .mg-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(75px, 26%) 44px; gap: 8px; align-items: center }
 .mg-part > * { min-width: 0 }
 
-.mg-list { list-style: none; padding: 0; margin: 0; font-size: 14px; font-variant-numeric: tabular-nums }
+.mg-list { list-style: none; padding: 0; margin: 0; font-size: 14.5px; font-variant-numeric: tabular-nums }
 .mg-list li {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule-light);
 }
-.mg-list li:first-child { padding-top: 0 }
-.mg-list li:last-child { padding-bottom: 0; border-bottom: 0 }
+.mg-list li:first-child { padding-top: 2px }
+.mg-list li:last-child { padding-bottom: 2px; border-bottom-color: var(--rule) }
 .mg-list li > span:last-child { text-align: right }
 .mg-list li.mg-order-row { align-items: center }
 .mg-order-actions { justify-content: flex-end; gap: 8px }
 
-.mg-preserve { white-space: pre-line; line-height: 1.65 }
-.mg-line { display: flex; align-items: center; flex-wrap: wrap; gap: 7px }
+.mg-preserve { white-space: pre-line; line-height: 1.7 }
+.mg-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
 .mg .btn { flex-shrink: 0 }
 .mg input[type=date] { min-width: 0 }
 .mg-answer { white-space: pre-line; line-height: 1.75 }
 .mg-entry { margin: 0; border: 0; padding: 0 }
-.mg-entry legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ink-secondary) }
+.mg-entry legend { margin-bottom: 8px; font-size: var(--text-xs); letter-spacing: 0.04em; font-weight: 650; color: var(--ink-muted) }
 .mg-prompt { text-align: left; line-height: 1.45; white-space: normal }
 .mg-job {
-  font-size: 13px;
-  padding: 13px 14px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  padding: 10px 14px;
+  background: var(--paper-tint);
+  border: 0;
+  border-left: 3px solid var(--ink);
+  border-radius: var(--radius);
 }
 
-/* 레시피 목록-상세 레이아웃 */
+/* 레시피 목록-상세 2단 신문 지면 레이아웃 (상자 없이 중앙 세로 괘선) */
 .rcp-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 0;
   align-items: start;
 }
-.rcp-master,
-.rcp-detail { min-width: 0 }
+.rcp-master {
+  min-width: 0;
+  padding-right: 26px;
+  border-right: 1px solid var(--rule);
+}
+.rcp-detail {
+  min-width: 0;
+  padding-left: 26px;
+}
+.rcp-detail-card {
+  border-top: 0;
+  border-bottom: 0;
+  padding: 0;
+}
 .rcp-back-btn { display: none; align-self: flex-start }
 .rcp-method {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--paper);
+  padding: 10px 0 10px 14px;
+  border-radius: var(--radius);
+  border: 0;
+  border-left: 2px solid var(--rule);
+  background: transparent;
+}
+.rcp-method p {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  color: var(--ink-secondary);
 }
 
-/* 레시피 편집 모달: 재료 추가 & 표형 편집 */
+/* 레시피 편집 모달: 재료 추가 & 가로 괘선 표형 편집 */
 .rcp-add-box {
-  padding: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  gap: 8px;
+  padding: 12px 0;
+  border-radius: var(--radius);
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  gap: 10px;
 }
 .rcp-add-filters {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
-  gap: 8px;
+  gap: 10px;
 }
 .rcp-add-pick {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
+  gap: 10px;
+  align-items: end;
 }
 
 .rcp-edit-table {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius);
+  overflow: visible;
+  background: transparent;
 }
 .rcp-edit-head,
 .rcp-edit-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 96px 56px 44px;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
-  padding: 6px 10px;
+  padding: 6px 0;
 }
 .rcp-edit-head {
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  background: transparent;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
   font-weight: 650;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 .rcp-edit-head .align-right { text-align: right }
 .rcp-edit-head .align-center { text-align: center }
@@ -166,37 +209,47 @@
   overflow-y: auto;
 }
 .rcp-edit-row {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule-light);
 }
 .rcp-edit-row:last-child { border-bottom: 0 }
 .rcp-edit-row select,
 .rcp-edit-row input {
-  padding: 6px 8px;
+  padding: 4px 2px;
   font-size: 14px;
-  min-height: 44px;
+  min-height: 38px;
 }
 .rcp-edit-ratio {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 12.5px;
+  color: var(--ink-muted);
   text-align: right;
 }
 .rcp-edit-foot {
-  padding: 9px 12px;
-  background: var(--paper);
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--ink-secondary);
+  padding: 9px 0;
+  background: transparent;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 3px double var(--ink);
+  font-size: 13.5px;
+  color: var(--ink);
 }
 
 @media (max-width: 960px) {
   .rcp-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  .rcp-master {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .rcp-detail {
+    padding-left: 0;
+  }
   .rcp-layout:not(.has-mobile-detail) .rcp-detail {
     display: none;
   }
   .rcp-layout:not(.has-mobile-detail) .rcp-master .dl-row.dl-selected {
-    background: var(--surface);
+    background: transparent;
+    box-shadow: none;
+    padding-left: 0;
   }
   .rcp-layout.has-mobile-detail .rcp-master {
     display: none;
@@ -211,10 +264,12 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-bottom: 2px;
+    padding-bottom: 4px;
   }
   .mg-filter-row::-webkit-scrollbar { display: none }
   .mg-filter-row .filter-chip { flex-shrink: 0 }
+  .rcp-edit-row select,
+  .rcp-edit-row input { min-height: 44px; font-size: 16px }
 }
 
 @media (max-width: 520px) {
@@ -225,17 +280,12 @@
   .rcp-edit-row {
     grid-template-columns: minmax(0, 1fr) 76px 46px 44px;
     gap: 4px;
-    padding: 5px 6px;
-  }
-  .rcp-edit-row select,
-  .rcp-edit-row input {
-    padding: 6px;
-    font-size: 13px;
+    padding: 5px 0;
   }
 }
 
 @media (max-width: 410px) {
-  .mg-data { padding: 10px }
-  .mg-data b { font-size: 14px }
-  .mg-part select, .mg-part input { padding-inline: 8px }
+  .mg-data > div { padding: 0 8px }
+  .mg-data > div:first-child { padding-left: 0 }
+  .mg-data b { font-size: 15px }
 }

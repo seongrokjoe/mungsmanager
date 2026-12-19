@@ -86,8 +86,8 @@ export default function PurchaseQueue({ state, session, mutate, busy, from, to }
     ...(recent.length ? [{ key: 'recent', label: '최근 처리 내역', items: recent }] : []),
   ]
 
-  return <section className="stack card no-print">
-    <div className="between wrap">
+  return <section className="stack no-print" style={{ paddingTop: '8px' }}>
+    <div className="ledger-head">
       <h2>구매 요청</h2>
       <span className={'pill ' + (pending.length ? 'warn' : 'demo')}>승인 대기 {pending.length}건</span>
     </div>

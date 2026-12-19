@@ -1,13 +1,16 @@
+/* ==========================================================================
+   고객 · 강아지 프로필 화면 (dogProfile.css — 장부 Ledger 스타일, 토큰만 사용)
+   ========================================================================== */
 .dp { min-width: 0 }
 .dp-head-btns { gap: 8px }
 .dp-owner-meta { display: flex; flex-direction: column; gap: 6px }
 
-/* 보호자 카드 내 강아지 행 */
+/* 보호자 상세 내 강아지 행 */
 .dp-dog-sublist {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
+  border-top: 1.5px solid var(--ink);
+  padding-top: 4px;
 }
 
 .dp-dog-row {
@@ -15,10 +18,9 @@
   align-items: center;
   gap: 8px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule-light);
 }
-
-.dp-dog-row:last-child { border-bottom: 0; padding-bottom: 2px }
+.dp-dog-row:last-child { border-bottom-color: var(--rule); padding-bottom: 6px }
 
 .dp-dog-row-main {
   flex: 1 1 auto;
@@ -26,7 +28,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 5px;
   text-align: left;
   min-height: 44px;
   padding: 2px 0;
@@ -38,180 +40,178 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-
 .dp-dog-row-head strong { font-size: 15px; color: var(--ink) }
 .dp-add-dog-btn { align-self: flex-start }
 
-/* 태그 / 칩 */
+/* 태그 · 주의 표시 (배지 상자 없이 색 점 + 글자) */
 .dp-tag-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px;
 }
 
 .dp-caution-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
-  border: 1px solid var(--warn-line);
-  padding: 3px 9px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: 5px;
+  background: transparent;
+  color: var(--amber);
+  border: 0;
+  padding: 2px 0;
+  font-size: 12.5px;
+  font-weight: 650;
   line-height: 1.35;
-  border-radius: 999px;
+  border-radius: var(--radius);
   white-space: nowrap;
 }
-
 .dp-caution-pill::before {
   content: '';
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: var(--warn);
+  border-radius: 0;
+  border: 1.5px solid var(--amber);
+  background: transparent;
   flex-shrink: 0;
 }
 
-/* 재료 선택 칩 그리드 (모바일 44px 터치 보장) */
+/* 재료 선택 칩 그리드 (모서리 0 장부 토글, 모바일 44px 보장) */
 .dp-chip-picker {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
 }
 
 .dp-ing-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
+  min-height: 40px;
+  padding: 5px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: transparent;
   color: var(--ink-secondary);
   font-size: 13px;
   font-weight: 600;
-  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
 }
-
 .dp-ing-chip::before {
   content: '';
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: var(--line-strong);
+  border-radius: 0;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
   flex-shrink: 0;
 }
 
 .dp-ing-chip.allergy.active {
-  background: var(--danger-soft);
-  border-color: var(--clay);
-  color: var(--clay);
+  background: var(--vermilion-tint);
+  border-color: var(--vermilion);
+  color: var(--vermilion);
 }
-.dp-ing-chip.allergy.active::before { background: var(--clay) }
+.dp-ing-chip.allergy.active::before { background: var(--vermilion); border-color: var(--vermilion) }
 
 .dp-ing-chip.avoid.active {
-  background: var(--peach);
-  border-color: var(--warn);
-  color: var(--warn);
+  background: var(--amber-tint);
+  border-color: var(--amber);
+  color: var(--amber);
 }
-.dp-ing-chip.avoid.active::before { background: var(--warn) }
+.dp-ing-chip.avoid.active::before { background: var(--amber); border-color: var(--amber) }
 
 .dp-ing-chip.preferred.active {
-  background: var(--mint);
-  border-color: var(--pine);
-  color: var(--pine);
+  background: var(--verdigris-tint);
+  border-color: var(--verdigris);
+  color: var(--verdigris);
 }
-.dp-ing-chip.preferred.active::before { background: var(--pine) }
+.dp-ing-chip.preferred.active::before { background: var(--verdigris); border-color: var(--verdigris) }
 
 .dp-chip-hint { margin-top: 6px }
 
-/* 상세 모달 */
+/* 상세 모달 — 가로 괘선 KV 표 & 좌측 선 섹션 */
 .dp-detail { min-width: 0 }
 
 .dp-kv-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0 20px;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
 }
 
 .dp-kv {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  gap: 2px;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-light);
+  border-radius: var(--radius);
+  background: transparent;
   min-width: 0;
 }
-
-.dp-kv span { font-size: 11px; font-weight: 600; color: var(--muted) }
-.dp-kv b { font-size: 14px; color: var(--ink); overflow-wrap: anywhere }
+.dp-kv span { font-size: var(--text-xs); letter-spacing: 0.04em; font-weight: 600; color: var(--ink-muted) }
+.dp-kv b { font-size: 14.5px; color: var(--ink); overflow-wrap: anywhere }
 
 .dp-section-box {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--paper);
+  padding: 10px 0 10px 14px;
+  border: 0;
+  border-left: 2px solid var(--rule);
+  border-radius: var(--radius);
+  background: transparent;
 }
-
 .dp-section-box.allergy-box {
-  background: var(--danger-soft);
-  border-color: var(--danger-line);
+  background: var(--vermilion-tint);
+  border-left: 3px solid var(--vermilion);
+  padding: 10px 14px;
 }
 
 .dp-box-label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
   font-weight: 650;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
-
-.dp-box-label.danger { color: var(--clay) }
+.dp-box-label.danger { color: var(--vermilion) }
 
 /* SVG 체중 꺾은선 그래프 */
 .dp-chart-wrap {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 8px 6px 4px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 10px 6px 6px;
 }
-
-.dp-chart-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.dp-grid-line { stroke: var(--line); stroke-width: 1 }
-.dp-target-line { stroke: var(--warn); stroke-width: 1.4; stroke-dasharray: 4 3 }
-.dp-target-label { font-size: 10px; font-weight: 600; fill: var(--warn) }
-.dp-weight-line { fill: none; stroke: var(--pine); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-.dp-weight-dot { fill: var(--surface); stroke: var(--pine); stroke-width: 2 }
+.dp-chart-svg { width: 100%; height: auto; display: block }
+.dp-grid-line { stroke: var(--rule-light); stroke-width: 1 }
+.dp-target-line { stroke: var(--amber); stroke-width: 1.4; stroke-dasharray: 4 3 }
+.dp-target-label { font-size: 10px; font-weight: 650; fill: var(--amber) }
+.dp-weight-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter }
+.dp-weight-dot { fill: var(--paper); stroke: var(--vermilion); stroke-width: 2 }
 .dp-point-label { font-size: 10px; font-weight: 650; fill: var(--ink) }
-.dp-axis-text { font-size: 10px; fill: var(--muted); font-variant-numeric: tabular-nums }
+.dp-axis-text { font-size: 10px; fill: var(--ink-muted); font-variant-numeric: tabular-nums }
 
 /* 자주 만든 레시피 */
 .dp-freq-list { display: flex; flex-direction: column; gap: 10px }
 .dp-freq-row { display: flex; flex-direction: column; gap: 4px }
 .dp-freq-track {
   width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-subtle);
+  height: 5px;
+  border-radius: var(--radius);
+  background: var(--rule-light);
   overflow: hidden;
 }
 .dp-freq-fill {
   height: 100%;
-  border-radius: 999px;
-  background: var(--pine);
+  border-radius: var(--radius);
+  background: var(--ink);
 }
 
 /* 상담 요약 */
@@ -219,10 +219,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-light);
+  border-radius: var(--radius);
+  background: transparent;
 }
 
 /* 보호자 분리·병합 (계약 v12) */
@@ -234,7 +235,7 @@
 }
 
 .dp-owner-manage {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rule);
   padding-top: 12px;
   gap: 8px;
 }
@@ -248,7 +249,7 @@
 .dp-check-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  border-top: 1px solid var(--rule);
 }
 
 .dp-check-row {
@@ -256,23 +257,23 @@
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--rule-light);
+  border-radius: var(--radius);
+  background: transparent;
   cursor: pointer;
-  transition: background-color 0.14s, border-color 0.14s;
+  transition: background-color 0.12s;
 }
-
 .dp-check-row.checked {
-  border-color: var(--pine);
-  background: var(--mint);
+  background: var(--paper-tint);
+  box-shadow: inset 3px 0 0 0 var(--vermilion);
+  padding-left: 12px;
 }
-
 .dp-check-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--pine);
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ink);
   flex-shrink: 0;
 }
 
@@ -287,13 +288,12 @@
 .dp-merge-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   max-height: 240px;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 6px;
-  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: transparent;
 }
 
 .dp-merge-option {
@@ -302,23 +302,20 @@
   gap: 4px;
   width: 100%;
   min-height: 48px;
-  padding: 10px 12px;
+  padding: 10px 8px;
   text-align: left;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  transition: background-color 0.14s, border-color 0.14s;
+  border: 0;
+  border-bottom: 1px solid var(--rule-light);
+  border-radius: var(--radius);
+  background: transparent;
+  transition: background-color 0.12s;
 }
-
-.dp-merge-option:hover {
-  background: var(--surface-subtle);
-}
-
+.dp-merge-option:hover { background: var(--paper-tint) }
 .dp-merge-option.selected {
-  border-color: var(--pine);
-  background: var(--mint);
+  background: var(--paper-tint);
+  box-shadow: inset 3px 0 0 0 var(--vermilion);
+  padding-left: 12px;
 }
-
 .dp-merge-option-top {
   display: flex;
   align-items: center;
@@ -328,6 +325,7 @@
 }
 
 @media (max-width: 700px) {
+  .dp-ing-chip { min-height: 44px }
   .dp-kv-grid { grid-template-columns: minmax(0, 1fr) }
   .dp-owner-manage-btns { grid-template-columns: minmax(0, 1fr) }
 }
