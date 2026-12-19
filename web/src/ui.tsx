@@ -141,6 +141,7 @@ export interface DataListProps<T> {
   renderMobile?: (item: T) => ReactNode
   defaultSort?: { key: string; dir: 'asc' | 'desc' }
   empty?: ReactNode
+  footer?: ReactNode
   ariaLabel?: string
   plain?: boolean
   hideChevron?: boolean
@@ -162,6 +163,7 @@ export function DataList<T>({
   renderMobile,
   defaultSort,
   empty,
+  footer,
   ariaLabel,
   plain,
   hideChevron,
@@ -346,6 +348,7 @@ export function DataList<T>({
           })}
         </Fragment>
       ))}
+      {footer && <div className="dl-foot" role="row">{footer}</div>}
     </div>
   )
 }
