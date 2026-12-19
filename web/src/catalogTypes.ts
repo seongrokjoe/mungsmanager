@@ -89,6 +89,7 @@ export interface ReceiptPreview {
   date: string
   lines: ReceiptMatch[]
   alreadyConfirmed: boolean
+  shippingFee?: number
 }
 
 export interface ConfirmedReceipt {
@@ -98,6 +99,7 @@ export interface ConfirmedReceipt {
   lines: ReceiptMatch[]
   confirmedAt: string
   actor: string
+  shippingFee?: number
 }
 
 export interface CatalogPurchase extends Omit<Purchase, 'lines'> {

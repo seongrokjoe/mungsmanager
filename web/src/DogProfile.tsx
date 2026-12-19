@@ -7,12 +7,14 @@ import {
   Dog as DogIcon,
   FileText,
   Heart,
+  Merge,
   Pencil,
   Phone,
   Plus,
   Scale,
   Search,
   Sparkles,
+  Split,
   UserPlus,
 } from 'lucide-react'
 import type { Dog, Owner, Props } from './types'
@@ -21,9 +23,13 @@ import {
   activityLabels,
   buildWeightChartPoints,
   calcDogAge,
+  filterMergeTargets,
   formatNeutered,
   getNonAllergyAvoids,
+  getOwnerReviewFlags,
   sexLabels,
+  validateOwnerSplit,
+  type OwnerReviewFlag,
 } from './dogProfileMath'
 import { DataList, Modal, type ListColumn } from './ui'
 import './dogProfile.css'
@@ -65,14 +71,23 @@ function emptyDog(owner?: Owner): Dog {
   }
 }
 
+interface OwnerGroup {
+  owner: Owner
+  dogs: Dog[]
+  reviewFlags: OwnerReviewFlag[]
+}
+
 export default function DogProfile(p: Props) {
   const w = p.state.workshop
   const owners = w.owners ?? []
   const manager = p.session.role !== 'staff'
   const [view, setView] = useState<'owners' | 'dogs'>('owners')
   const [filter, setFilter] = useState('')
+  const [onlyReview, setOnlyReview] = useState(false)
   const [ownerEdit, setOwnerEdit] = useState<Owner>()
   const [detailOwnerId, setDetailOwnerId] = useState<string>()
+  const [splitOwnerId, setSplitOwnerId] = useState<string>()
+  const [mergeOwnerId, setMergeOwnerId] = useState<string>()
   const [dogEdit, setDogEdit] = useState<Dog>()
   const [detailDogId, setDetailDogId] = useState<string>()
 
@@ -92,44 +107,62 @@ export default function DogProfile(p: Props) {
     [w.dogs, owners, q],
   )
 
+  const allOwnerGroups = useMemo<OwnerGroup[]>(() => {
+    return owners.map((owner) => {
+      const dogs = w.dogs.filter(
+        (d) => d.ownerId === owner.id || (!d.ownerId && d.owner === owner.name),
+      )
+      const reviewFlags = getOwnerReviewFlags(owner, dogs, owners)
+      return { owner, dogs, reviewFlags }
+    })
+  }, [owners, w.dogs])
+
+  const reviewCount = useMemo(
+    () => allOwnerGroups.filter((g) => g.reviewFlags.length > 0).length,
+    [allOwnerGroups],
+  )
+
   const ownerGroups = useMemo(() => {
-    const groups = owners
-      .map((owner) => {
-        const dogs = w.dogs.filter(
-          (d) => d.ownerId === owner.id || (!d.ownerId && d.owner === owner.name),
-        )
-        return { owner, dogs }
-      })
-      .filter(({ owner, dogs }) => {
-        if (!q) return true
-        const ownerMatch = [owner.name, owner.contact ?? '', owner.note ?? '']
-          .join(' ')
-          .toLowerCase()
-          .includes(q)
-        const dogMatch = dogs.some((d) =>
-          [d.name, d.breed, d.note].join(' ').toLowerCase().includes(q),
-        )
-        return ownerMatch || dogMatch
-      })
-    return groups
-  }, [owners, w.dogs, q])
+    return allOwnerGroups.filter(({ owner, dogs, reviewFlags }) => {
+      if (onlyReview && reviewFlags.length === 0) return false
+      if (!q) return true
+      const ownerMatch = [owner.name, owner.contact ?? '', owner.note ?? '']
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+      const dogMatch = dogs.some((d) =>
+        [d.name, d.breed, d.note].join(' ').toLowerCase().includes(q),
+      )
+      return ownerMatch || dogMatch
+    })
+  }, [allOwnerGroups, onlyReview, q])
 
   const detailDog = detailDogId ? w.dogs.find((d) => d.id === detailDogId) : undefined
   const detailOwner = detailDog
     ? owners.find((o) => o.id === detailDog.ownerId || o.name === detailDog.owner)
     : undefined
   const activeOwnerGroup = detailOwnerId
-    ? ownerGroups.find((g) => g.owner.id === detailOwnerId)
+    ? allOwnerGroups.find((g) => g.owner.id === detailOwnerId)
+    : undefined
+  const splitOwnerGroup = splitOwnerId
+    ? allOwnerGroups.find((g) => g.owner.id === splitOwnerId)
+    : undefined
+  const mergeOwnerGroup = mergeOwnerId
+    ? allOwnerGroups.find((g) => g.owner.id === mergeOwnerId)
     : undefined
 
-  const ownerColumns: ListColumn<{ owner: Owner; dogs: Dog[] }>[] = useMemo(() => [
+  const ownerColumns: ListColumn<OwnerGroup>[] = useMemo(() => [
     {
       key: 'name',
       label: '보호자',
-      width: 'minmax(0, 1.2fr)',
+      width: 'minmax(0, 1.3fr)',
       mobileRole: 'primary',
       sortValue: g => g.owner.name,
-      render: g => <span className="dl-title">{g.owner.name} 보호자님</span>,
+      render: g => (
+        <span className="dp-owner-cell">
+          <span className="dl-title">{g.owner.name} 보호자님</span>
+        </span>
+      ),
     },
     {
       key: 'contact',
@@ -141,7 +174,7 @@ export default function DogProfile(p: Props) {
     {
       key: 'dogs',
       label: '강아지',
-      width: 'minmax(0, 1.6fr)',
+      width: 'minmax(0, 1.5fr)',
       mobileRole: 'meta',
       render: g => (
         <span className="dl-sub">
@@ -152,11 +185,24 @@ export default function DogProfile(p: Props) {
     {
       key: 'count',
       label: '마리 수',
-      width: '76px',
+      width: '74px',
       align: 'right',
       mobileRole: 'right',
       sortValue: g => g.dogs.length,
       render: g => <b>{g.dogs.length}마리</b>,
+    },
+    {
+      key: 'review',
+      label: '상태',
+      width: '92px',
+      align: 'center',
+      mobileRole: 'rightSub',
+      sortValue: g => (g.reviewFlags.length > 0 ? 0 : 1),
+      render: g => (
+        g.reviewFlags.length > 0
+          ? <span className="dl-status warn">확인 필요</span>
+          : <span className="dl-sub">정상</span>
+      ),
     },
   ], [])
 
@@ -276,9 +322,21 @@ export default function DogProfile(p: Props) {
             강아지 전체 ({w.dogs.length})
           </button>
         </div>
-        <span className="small muted">
-          {manager ? '보호자 연락처는 가상 정보만 입력해 주세요' : '직원 계정에서는 연락처 일부가 가려집니다'}
-        </span>
+        <div className="row wrap">
+          {view === 'owners' && reviewCount > 0 && (
+            <button
+              type="button"
+              className={'filter-chip' + (onlyReview ? ' active' : '')}
+              aria-pressed={onlyReview}
+              onClick={() => setOnlyReview((v) => !v)}
+            >
+              확인 필요만 ({reviewCount})
+            </button>
+          )}
+          <span className="small muted">
+            {manager ? '보호자 연락처는 가상 정보만 입력해 주세요' : '직원 계정에서는 연락처 일부가 가려집니다'}
+          </span>
+        </div>
       </div>
 
       {/* 보호자별 목록 */}
@@ -288,8 +346,30 @@ export default function DogProfile(p: Props) {
           columns={ownerColumns}
           items={ownerGroups}
           rowKey={(g) => g.owner.id}
+          rowClassName={(g) => (g.reviewFlags.length > 0 ? 'dl-tone-warn' : undefined)}
           onRowClick={(g) => setDetailOwnerId(g.owner.id)}
           empty="조건에 맞는 보호자가 없어요."
+          renderMobile={(g) => (
+            <div className="dl-mobile">
+              <div className="dl-m-left">
+                <div className="dl-m-primary">{g.owner.name} 보호자님</div>
+                <div className="dl-m-secondary">
+                  <span>{g.owner.contact || '연락처 미등록'}</span>
+                  <span className="dl-m-sep">·</span>
+                  <span>{g.dogs.length ? g.dogs.map((d) => d.name).join(', ') : '강아지 없음'}</span>
+                </div>
+              </div>
+              <div className="dl-m-right">
+                <div className="dl-m-right-main">{g.dogs.length}마리</div>
+                {g.reviewFlags.length > 0 && (
+                  <div className="dl-m-right-sub">
+                    <span className="dl-status warn">확인 필요</span>
+                  </div>
+                )}
+              </div>
+              <ChevronRight className="dl-m-chevron" aria-hidden="true" />
+            </div>
+          )}
         />
       ) : (
         /* 강아지 전체 목록 */
@@ -369,6 +449,19 @@ export default function DogProfile(p: Props) {
                 </button>
               )}
             </div>
+            {activeOwnerGroup.reviewFlags.length > 0 && (
+              <div className="caution stack" role="note" aria-label="보호자 확인 필요 안내">
+                <div className="row" style={{ gap: '6px' }}>
+                  <AlertTriangle size={16} />
+                  <strong>확인 필요</strong>
+                </div>
+                {activeOwnerGroup.reviewFlags.map((flag) => (
+                  <p key={flag.kind} className="small">
+                    {flag.detail}
+                  </p>
+                ))}
+              </div>
+            )}
             {activeOwnerGroup.owner.note && (
               <p className="notice small mg-preserve">{activeOwnerGroup.owner.note}</p>
             )}
@@ -440,8 +533,64 @@ export default function DogProfile(p: Props) {
             >
               <Plus size={16} />이 보호자에 강아지 추가
             </button>
+
+            {manager && (
+              <div className="dp-owner-manage stack">
+                <span className="small muted">보호자 정리 (대표·관리자 전용)</span>
+                <div className="dp-owner-manage-btns">
+                  <button
+                    type="button"
+                    className="btn block"
+                    disabled={activeOwnerGroup.dogs.length < 2}
+                    onClick={() => {
+                      const id = activeOwnerGroup.owner.id
+                      setDetailOwnerId(undefined)
+                      setSplitOwnerId(id)
+                    }}
+                  >
+                    <Split size={16} />보호자 나누기
+                  </button>
+                  <button
+                    type="button"
+                    className="btn block"
+                    disabled={owners.length < 2}
+                    onClick={() => {
+                      const id = activeOwnerGroup.owner.id
+                      setDetailOwnerId(undefined)
+                      setMergeOwnerId(id)
+                    }}
+                  >
+                    <Merge size={16} />다른 보호자와 합치기
+                  </button>
+                </div>
+                {activeOwnerGroup.dogs.length < 2 && (
+                  <p className="small muted">
+                    보호자 나누기는 원래 보호자에게 최소 1마리가 남아야 하므로 강아지가 2마리 이상일 때 사용할 수 있어요.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </Modal>
+      )}
+
+      {/* 보호자 나누기 모달 (대표·관리자 전용) */}
+      {splitOwnerGroup && manager && (
+        <OwnerSplitModal
+          props={p}
+          group={splitOwnerGroup}
+          onClose={() => setSplitOwnerId(undefined)}
+        />
+      )}
+
+      {/* 보호자 합치기 모달 (대표·관리자 전용) */}
+      {mergeOwnerGroup && manager && (
+        <OwnerMergeModal
+          props={p}
+          source={mergeOwnerGroup}
+          allGroups={allOwnerGroups}
+          onClose={() => setMergeOwnerId(undefined)}
+        />
       )}
 
       {/* 보호자 등록/수정 모달 (대표·관리자 전용) */}
@@ -525,6 +674,260 @@ export default function DogProfile(p: Props) {
         />
       )}
     </div>
+  )
+}
+
+function OwnerSplitModal({
+  props: p,
+  group,
+  onClose,
+}: {
+  props: Props
+  group: OwnerGroup
+  onClose: () => void
+}) {
+  const [selectedDogIds, setSelectedDogIds] = useState<string[]>([])
+  const [name, setName] = useState('')
+  const [contact, setContact] = useState('')
+  const [note, setNote] = useState('')
+
+  const toggleDog = (dogId: string) => {
+    setSelectedDogIds((prev) =>
+      prev.includes(dogId) ? prev.filter((id) => id !== dogId) : [...prev, dogId],
+    )
+  }
+
+  const validation = validateOwnerSplit(group.dogs.length, selectedDogIds, name)
+  const allSelected = group.dogs.length > 0 && selectedDogIds.length >= group.dogs.length
+
+  return (
+    <Modal title={`${group.owner.name} 보호자 나누기`} onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!validation.ok) return
+          const payload = {
+            dogIds: selectedDogIds,
+            owner: {
+              name: name.trim(),
+              contact: contact.trim() || null,
+              note: note.trim(),
+            },
+          }
+          const ok = await p.mutate(
+            `/api/owners/${encodeURIComponent(group.owner.id)}/split`,
+            payload,
+            '보호자를 나누고 선택한 강아지를 옮겼어요.',
+          )
+          if (ok) onClose()
+        }}
+      >
+        <p className={allSelected ? 'warning small' : 'notice small'}>
+          {allSelected
+            ? '원래 보호자에게 최소 1마리는 남아야 해요. 모두 옮기려면 보호자 정보 수정을 이용해 주세요.'
+            : '새 보호자로 옮길 강아지를 골라 주세요. 원래 보호자에게 최소 1마리는 남아야 하며, 예약·상담·체중 기록은 그대로 유지돼요.'}
+        </p>
+
+        <fieldset className="mg-entry">
+          <legend>
+            옮길 강아지 선택 ({selectedDogIds.length}마리 선택 · {validation.remainingCount}마리 남음)
+          </legend>
+          <div className="dp-check-list">
+            {group.dogs.map((d) => {
+              const checked = selectedDogIds.includes(d.id)
+              return (
+                <label
+                  key={d.id}
+                  className={'dp-check-row' + (checked ? ' checked' : '')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleDog(d.id)}
+                  />
+                  <span className="dp-check-main">
+                    <strong>{d.name}</strong>
+                    <span className="small muted tabular">
+                      {d.breed || '품종 미입력'} · {d.weight}kg
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+
+        <label className="field">
+          새 보호자명
+          <input
+            required
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="새 보호자 이름 입력"
+          />
+        </label>
+
+        <label className="field">
+          연락처 (선택)
+          <input
+            maxLength={100}
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder="예: 010-0000-1234"
+          />
+        </label>
+
+        <label className="field">
+          보호자 메모 (선택)
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="안내 시 참고할 내용을 남겨 주세요."
+          />
+        </label>
+
+        {!validation.ok && validation.reason && selectedDogIds.length > 0 && !allSelected && (
+          <p className="small muted">{validation.reason}</p>
+        )}
+
+        <button type="submit" className="btn primary" disabled={!validation.ok || p.busy}>
+          <Split size={16} />보호자 나누기 저장
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+function OwnerMergeModal({
+  props: p,
+  source,
+  allGroups,
+  onClose,
+}: {
+  props: Props
+  source: OwnerGroup
+  allGroups: OwnerGroup[]
+  onClose: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const [targetId, setTargetId] = useState('')
+
+  const allOwners = useMemo(() => allGroups.map((g) => g.owner), [allGroups])
+  const groupById = useMemo(
+    () => new Map(allGroups.map((g) => [g.owner.id, g])),
+    [allGroups],
+  )
+  const candidates = useMemo(
+    () => filterMergeTargets(source.owner, allOwners, query),
+    [source.owner, allOwners, query],
+  )
+  const selectedTarget = targetId ? groupById.get(targetId) : undefined
+
+  return (
+    <Modal title={`${source.owner.name} 보호자 합치기`} onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!selectedTarget) return
+          const ok = await p.mutate(
+            `/api/owners/${encodeURIComponent(source.owner.id)}/merge`,
+            { targetId: selectedTarget.owner.id },
+            `${source.owner.name} 보호자를 ${selectedTarget.owner.name} 보호자로 합쳤어요.`,
+          )
+          if (ok) onClose()
+        }}
+      >
+        <div className="dp-section-box">
+          <span className="dp-box-label">
+            이동할 강아지 ({source.dogs.length}마리)
+          </span>
+          {source.dogs.length > 0 ? (
+            <div className="dp-tag-row">
+              {source.dogs.map((d) => (
+                <span key={d.id} className="pill">
+                  {d.name} ({d.breed || '품종 미입력'})
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="small muted">등록된 강아지가 없어 기존 보호자 정보만 정리돼요.</p>
+          )}
+        </div>
+
+        <label className="mg-filter">
+          <Search size={18} />
+          <input
+            type="search"
+            aria-label="합칠 대상 보호자 검색"
+            placeholder="대상 보호자 이름 또는 연락처 검색"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+
+        <div className="dp-merge-list" role="radiogroup" aria-label="합칠 대상 보호자 선택">
+          {candidates.length === 0 ? (
+            <p className="small muted" style={{ padding: '12px', textAlign: 'center' }}>
+              조건에 맞는 대상 보호자가 없어요.
+            </p>
+          ) : (
+            candidates.map((owner) => {
+              const targetGroup = groupById.get(owner.id)
+              const selected = targetId === owner.id
+              const sameName = owner.name.trim() === source.owner.name.trim()
+              return (
+                <button
+                  key={owner.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={'dp-merge-option' + (selected ? ' selected' : '')}
+                  onClick={() => setTargetId(owner.id)}
+                >
+                  <div className="dp-merge-option-top">
+                    <strong>{owner.name} 보호자님</strong>
+                    <div className="row" style={{ gap: '6px' }}>
+                      {sameName && <span className="pill caution">같은 이름</span>}
+                      <span className="small muted tabular">
+                        강아지 {targetGroup?.dogs.length ?? 0}마리
+                      </span>
+                    </div>
+                  </div>
+                  <div className="small muted tabular">
+                    {owner.contact || '연락처 미등록'}
+                    {targetGroup?.dogs.length
+                      ? ` · ${targetGroup.dogs.map((d) => d.name).join(', ')}`
+                      : ''}
+                  </div>
+                </button>
+              )
+            })
+          )}
+        </div>
+
+        {selectedTarget ? (
+          <div className="caution small">
+            <strong>{source.owner.name}</strong> 보호자의 강아지 {source.dogs.length}마리
+            {source.dogs.length > 0 ? `(${source.dogs.map((d) => d.name).join(', ')})` : ''}를{' '}
+            <strong>{selectedTarget.owner.name}</strong> 보호자로 옮기고 기존{' '}
+            <strong>{source.owner.name}</strong> 보호자를 삭제해요. 예약·상담·체중 기록은 그대로 유지되며 합친 뒤에는 되돌릴 수 없어요.
+          </div>
+        ) : (
+          <p className="notice small">
+            합칠 대상 보호자를 선택해 주세요. 원래 보호자의 모든 강아지가 대상 보호자로 옮겨지고 기존 보호자는 삭제돼요.
+          </p>
+        )}
+
+        <button type="submit" className="btn primary" disabled={!selectedTarget || p.busy}>
+          <Merge size={16} />보호자 합치기 확정
+        </button>
+      </form>
+    </Modal>
   )
 }
 

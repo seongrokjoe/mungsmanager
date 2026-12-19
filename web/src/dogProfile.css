@@ -225,6 +225,109 @@
   background: var(--surface);
 }
 
+/* 보호자 분리·병합 (계약 v12) */
+.dp-owner-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dp-owner-manage {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  gap: 8px;
+}
+
+.dp-owner-manage-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dp-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dp-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 0.14s, border-color 0.14s;
+}
+
+.dp-check-row.checked {
+  border-color: var(--pine);
+  background: var(--mint);
+}
+
+.dp-check-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pine);
+  flex-shrink: 0;
+}
+
+.dp-check-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dp-merge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 6px;
+  background: var(--paper);
+}
+
+.dp-merge-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: background-color 0.14s, border-color 0.14s;
+}
+
+.dp-merge-option:hover {
+  background: var(--surface-subtle);
+}
+
+.dp-merge-option.selected {
+  border-color: var(--pine);
+  background: var(--mint);
+}
+
+.dp-merge-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 700px) {
   .dp-kv-grid { grid-template-columns: minmax(0, 1fr) }
+  .dp-owner-manage-btns { grid-template-columns: minmax(0, 1fr) }
 }

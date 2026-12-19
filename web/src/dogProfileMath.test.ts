@@ -6,9 +6,13 @@ import {
   calcDogAge,
   classifyDogConflicts,
   classifySheetWarnings,
+  filterMergeTargets,
   getNonAllergyAvoids,
+  getOwnerReviewFlags,
+  needsOwnerReview,
+  validateOwnerSplit,
 } from './dogProfileMath'
-import type { Dog, Ingredient } from './types'
+import type { Dog, Ingredient, Owner } from './types'
 
 describe('calcDogAge', () => {
   it('returns null for empty, invalid, or future dates', () => {
@@ -122,5 +126,74 @@ describe('buildWeightChartPoints', () => {
     )
     expect(single.points).toHaveLength(1)
     expect(single.targetY).toBeNull()
+  })
+})
+
+describe('getOwnerReviewFlags / needsOwnerReview', () => {
+  const owners: Owner[] = [
+    { id: 'own-1', name: '김하늘', contact: '010-1111-1111', note: '' },
+    { id: 'own-2', name: '김하늘', contact: '010-2222-2222', note: '' },
+    { id: 'legacy-3', name: '박지민', contact: null, note: '' },
+    { id: 'own-4', name: '이유진', contact: null, note: '' },
+  ]
+
+  it('flags duplicate owner names (2+ owners with the same name)', () => {
+    const flags = getOwnerReviewFlags(owners[0], [{ id: 'd1' }], owners)
+    expect(flags.map((f) => f.kind)).toEqual(['duplicate_name'])
+    expect(needsOwnerReview(owners[0], [{ id: 'd1' }], owners)).toBe(true)
+  })
+
+  it('flags legacy- owners with 2 or more dogs, but not legacy- owners with 1 dog', () => {
+    const multiFlags = getOwnerReviewFlags(owners[2], [{ id: 'd1' }, { id: 'd2' }], owners)
+    expect(multiFlags.map((f) => f.kind)).toEqual(['legacy_multi_dog'])
+    expect(needsOwnerReview(owners[2], [{ id: 'd1' }], owners)).toBe(false)
+  })
+
+  it('does not flag unique non-legacy owners even with multiple dogs', () => {
+    expect(needsOwnerReview(owners[3], [{ id: 'd1' }, { id: 'd2' }], owners)).toBe(false)
+  })
+
+  it('returns both flags when a legacy- owner has duplicate name and multiple dogs', () => {
+    const dupLegacy: Owner[] = [
+      { id: 'legacy-1', name: '최민수', contact: null, note: '' },
+      { id: 'own-2', name: '최민수', contact: null, note: '' },
+    ]
+    const flags = getOwnerReviewFlags(dupLegacy[0], [{ id: 'd1' }, { id: 'd2' }], dupLegacy)
+    expect(flags.map((f) => f.kind)).toEqual(['duplicate_name', 'legacy_multi_dog'])
+  })
+})
+
+describe('validateOwnerSplit', () => {
+  it('blocks splitting when total dogs < 2, none selected, all selected, or name blank', () => {
+    expect(validateOwnerSplit(1, ['d1'], '새보호자').ok).toBe(false)
+    expect(validateOwnerSplit(2, [], '새보호자').ok).toBe(false)
+    expect(validateOwnerSplit(2, ['d1', 'd2'], '새보호자')).toMatchObject({ ok: false, remainingCount: 0 })
+    expect(validateOwnerSplit(2, ['d1'], '   ').ok).toBe(false)
+  })
+
+  it('allows valid partial split and computes remaining count', () => {
+    expect(validateOwnerSplit(3, ['d1', 'd2'], '김새보호자')).toEqual({
+      ok: true,
+      reason: null,
+      remainingCount: 1,
+    })
+  })
+})
+
+describe('filterMergeTargets', () => {
+  const owners: Owner[] = [
+    { id: 'o1', name: '김하늘', contact: '010-1111-1111', note: '오전 선호' },
+    { id: 'o2', name: '박지민', contact: '010-2222-2222', note: '' },
+    { id: 'o3', name: '김하늘', contact: '010-3333-3333', note: '동명이인' },
+  ]
+
+  it('excludes source owner and sorts same-name candidates first', () => {
+    const result = filterMergeTargets(owners[0], owners, '')
+    expect(result.map((o) => o.id)).toEqual(['o3', 'o2'])
+  })
+
+  it('filters by name, contact, or note', () => {
+    expect(filterMergeTargets(owners[0], owners, '3333').map((o) => o.id)).toEqual(['o3'])
+    expect(filterMergeTargets(owners[0], owners, '박지민').map((o) => o.id)).toEqual(['o2'])
   })
 })

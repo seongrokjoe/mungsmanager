@@ -1,6 +1,7 @@
 import type { PriceChange, ReceiptPreview, SupplierProduct } from './catalogTypes'
 
 export const MAX_PRICE_WON = 1_000_000_000
+export const MAX_RECEIPT_SHIPPING_WON = 10_000_000
 export const MAX_PACK_GRAMS = 100_000_000
 export const MAX_URL_LENGTH = 2048
 
@@ -183,16 +184,27 @@ export function computeChartCoords(
   return { coords, min, max }
 }
 
+export function parseReceiptShippingFee(raw: string): number {
+  const trimmed = raw.trim()
+  if (!trimmed) return 0
+  return Number(trimmed)
+}
+
 export function validateReceiptDraft(
   supplier: string,
   date: string,
   items: ReceiptItemDraft[],
+  shippingFeeText = '',
 ): string | null {
   if (!supplier.trim() || supplier.trim().length > 100) {
     return '구매처를 1~100자로 입력해 주세요.'
   }
   if (!isValidIsoDate(date.trim())) {
     return '구매일을 확인해 주세요.'
+  }
+  const shippingFee = parseReceiptShippingFee(shippingFeeText)
+  if (!Number.isInteger(shippingFee) || shippingFee < 0 || shippingFee > MAX_RECEIPT_SHIPPING_WON) {
+    return '영수증 배송비는 0~1천만 원 사이의 정수로 입력해 주세요.'
   }
   if (items.length === 0 || items.length > 200) {
     return '영수증 품목은 1~200줄까지 입력할 수 있어요.'

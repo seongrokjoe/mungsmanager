@@ -110,6 +110,26 @@ describe('영수증 입력 검증 및 미리보기 확정 가능 여부', () => 
         { name: '소고기 안심', quantity: '1', amount: '1000', expiresAt: '2026-02-30' },
       ]),
     ).not.toBeNull()
+    expect(
+      validateReceiptDraft('Mungs 축산', '2026-12-18', [
+        { name: '소고기 안심', quantity: '1', amount: '10000', expiresAt: '' },
+      ], '3500'),
+    ).toBeNull()
+    expect(
+      validateReceiptDraft('Mungs 축산', '2026-12-18', [
+        { name: '소고기 안심', quantity: '1', amount: '10000', expiresAt: '' },
+      ], '-100'),
+    ).not.toBeNull()
+    expect(
+      validateReceiptDraft('Mungs 축산', '2026-12-18', [
+        { name: '소고기 안심', quantity: '1', amount: '10000', expiresAt: '' },
+      ], '10000001'),
+    ).not.toBeNull()
+    expect(
+      validateReceiptDraft('Mungs 축산', '2026-12-18', [
+        { name: '소고기 안심', quantity: '1', amount: '10000', expiresAt: '' },
+      ], '350.5'),
+    ).not.toBeNull()
   })
 
   it('모든 줄이 단일 상품에 매칭되고 미확인일 때만 확정을 허용한다', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import type { Props } from './types'
 import { won } from './ui'
 import './reports.css'
@@ -124,6 +124,22 @@ export default function Reports(p: Props) {
           onClick={() => setMonth(p.state.today.slice(0, 7))}
         >
           이번 달
+        </button>
+      </div>
+
+      {/* 기간 정산 메뉴 안내 및 바로가기 */}
+      <div className="rp-settlement-banner" role="note">
+        <div className="row" style={{ gap: '8px' }}>
+          <Info size={16} />
+          <span className="small">기간 정산은 정산 메뉴에서 볼 수 있어요.</span>
+        </div>
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => p.go('settlement')}
+        >
+          정산 보기
+          <ArrowRight size={15} />
         </button>
       </div>
 
