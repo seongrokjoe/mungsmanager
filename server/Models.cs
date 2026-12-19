@@ -15,7 +15,8 @@ public partial record Dog(string Id, string Owner, string Name, string Breed, de
 public record Menu(string RecipeId, int Version, decimal Scale);
 public record Consultation(string Id, string BookingId, string Notes, decimal? Weight, string Summary, string SummarySource, string Actor, string UpdatedAt, decimal? PreviousWeight = null);
 public record WeightLog(string DogId, string Date, decimal Kg, string Source, string Actor);
-public record Booking(string Id, string Date, string Time, string DogId, string Staff, string Note, string Status, List<Menu> Menus, Sheet? Completion = null);
+public record Booking(string Id, string Date, string Time, string DogId, string Staff, string Note, string Status,
+    List<Menu> Menus, Sheet? Completion = null, decimal? Price = null);
 public record Batch(string Id, string Date, string Name, int Quantity, string Status, List<Menu> Menus, Sheet? Completion = null, string? ProductId = null);
 public record SalesProduct(string Id, string Name, decimal Price, List<Menu> Menus, bool Active = true)
 {
@@ -43,6 +44,7 @@ public record WorkTask(string Id, string Title, string Detail, string? Assignee,
 public record Alert(string Kind, string Severity, string Title, string Content, string RelatedId, string Screen);
 public partial record Workshop(List<Ingredient> Ingredients, List<Recipe> Recipes, List<Dog> Dogs, List<Booking> Bookings, List<Batch> Batches)
 {
+    public decimal DefaultClassPrice { get; init; }
     public List<DayNote> DayNotes { get; init; } = [];
     public List<ProductionRun> ProductionRuns { get; init; } = [];
     public List<Purchase> Purchases { get; init; } = [];

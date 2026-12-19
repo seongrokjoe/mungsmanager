@@ -4,13 +4,13 @@ using System.Text.Json;
 namespace Mungs;
 
 public record ReceiptItem(string Name, int Quantity, decimal Amount, string? ExpiresAt = null);
-public record ReceiptInput(string Supplier, string Date, List<ReceiptItem> Items);
+public record ReceiptInput(string Supplier, string Date, List<ReceiptItem> Items, decimal ShippingFee = 0);
 public record ReceiptMatch(ReceiptItem Item, string Match, string? ProductId, string? IngredientId,
     string? ProductName, decimal Grams, decimal PackPrice, string? LotId = null);
 public record ReceiptPreview(int Revision, string PreviewId, string ReceiptId, string Supplier, string Date,
-    List<ReceiptMatch> Lines, bool AlreadyConfirmed);
+    List<ReceiptMatch> Lines, bool AlreadyConfirmed, decimal ShippingFee = 0);
 public record ConfirmedReceipt(string Id, string Supplier, string Date, List<ReceiptMatch> Lines,
-    DateTimeOffset ConfirmedAt, string Actor);
+    DateTimeOffset ConfirmedAt, string Actor, decimal ShippingFee = 0);
 
 public interface IReceiptReader
 {
@@ -34,6 +34,8 @@ public static partial class Domain
     {
         var supplier = Text(input.Supplier, "구매처");
         Date(input.Date);
+        Require(input.ShippingFee is >= 0 and <= 10_000_000 && decimal.Truncate(input.ShippingFee) == input.ShippingFee,
+            "영수증 배송비는 0~1천만 원 사이의 정수로 입력해 주세요.");
         Require(input.Items.Count is > 0 and <= 200, "영수증은 1~200개 품목으로 입력해 주세요.");
         var catalog = InitializeCatalog(w).Catalog.Where(p => p.Active && p.Supplier == supplier).ToList();
         var lines = new List<ReceiptMatch>();
@@ -65,7 +67,10 @@ public static partial class Domain
         var receiptId = Fingerprint(new { supplier, input.Date,
             Items = items.OrderBy(i => i.Name, StringComparer.Ordinal).ThenBy(i => i.Quantity).ThenBy(i => i.Amount) });
         var previewId = Fingerprint(new { revision, receiptId, items, Products = lines.Select(l => l.ProductId) });
-        return new(revision, previewId, receiptId, supplier, input.Date, lines, w.Receipts.Any(r => r.Id == receiptId));
+        // 배송비 변경 시 재확인을 요구하되 같은 영수증을 다시 입고할 수 없도록 식별자는 유지한다.
+        if (input.ShippingFee != 0) previewId = Fingerprint(new { previewId, ShippingFee = (int)input.ShippingFee });
+        return new(revision, previewId, receiptId, supplier, input.Date, lines, w.Receipts.Any(r => r.Id == receiptId),
+            input.ShippingFee);
     }
 
     public static Workshop ConfirmReceipt(Workshop w, int revision, JsonElement body, IReceiptReader reader,
@@ -93,7 +98,7 @@ public static partial class Domain
             next = SaveCatalog(next, product with { PackPrice = line.PackPrice }, "receipt", now);
         }
         var saved = new ConfirmedReceipt(preview.ReceiptId, preview.Supplier, preview.Date, lines,
-            now.ToOffset(TimeSpan.FromHours(9)), actor);
+            now.ToOffset(TimeSpan.FromHours(9)), actor, preview.ShippingFee);
         return next with { Receipts = [saved, ..w.Receipts] };
     }
 }
