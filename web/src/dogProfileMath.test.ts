@@ -4,8 +4,10 @@ import {
   MEDICAL_WARNING,
   buildWeightChartPoints,
   calcDogAge,
+  checkDuplicateOwnerContact,
   classifyDogConflicts,
   classifySheetWarnings,
+  contactDigits,
   filterMergeTargets,
   getNonAllergyAvoids,
   getOwnerReviewFlags,
@@ -195,5 +197,53 @@ describe('filterMergeTargets', () => {
   it('filters by name, contact, or note', () => {
     expect(filterMergeTargets(owners[0], owners, '3333').map((o) => o.id)).toEqual(['o3'])
     expect(filterMergeTargets(owners[0], owners, '박지민').map((o) => o.id)).toEqual(['o2'])
+  })
+})
+
+describe('checkDuplicateOwnerContact', () => {
+  const owners: Owner[] = [
+    { id: 'o1', name: '김하늘', contact: '010-1111-2222', note: '' },
+    { id: 'o2', name: '박지민', contact: null, note: '' },
+  ]
+
+  it('extracts digits only for contact comparison', () => {
+    expect(contactDigits('010-1111-2222')).toBe('01011112222')
+    expect(contactDigits(' 010 1111 2222 ')).toBe('01011112222')
+    expect(contactDigits(null)).toBe('')
+  })
+
+  it('requires distinct contact when splitting into an existing owner name', () => {
+    const empty = checkDuplicateOwnerContact('김하늘', '', owners, { mode: 'split' })
+    expect(empty.hasSameName).toBe(true)
+    expect(empty.needsContact).toBe(true)
+    expect(empty.ok).toBe(false)
+    expect(empty.message).toContain('같은 이름으로 나누려면 구분할 연락처를 입력해 주세요')
+
+    const sameDigits = checkDuplicateOwnerContact('김하늘', '01011112222', owners, { mode: 'split' })
+    expect(sameDigits.ok).toBe(false)
+    expect(sameDigits.isDuplicateContact).toBe(true)
+
+    const distinct = checkDuplicateOwnerContact('김하늘', '010-9999-8888', owners, { mode: 'split' })
+    expect(distinct.hasSameName).toBe(true)
+    expect(distinct.ok).toBe(true)
+  })
+
+  it('excludes self when editing an existing owner and blocks duplicate name without contact', () => {
+    expect(
+      checkDuplicateOwnerContact('김하늘', '', owners, { excludeOwnerId: 'o1', mode: 'edit' }).ok,
+    ).toBe(true)
+
+    const clash = checkDuplicateOwnerContact('박지민', '', owners, {
+      excludeOwnerId: 'o1',
+      mode: 'edit',
+    })
+    expect(clash.hasSameName).toBe(true)
+    expect(clash.ok).toBe(false)
+
+    const resolved = checkDuplicateOwnerContact('박지민', '010-3333-4444', owners, {
+      excludeOwnerId: 'o1',
+      mode: 'edit',
+    })
+    expect(resolved.ok).toBe(true)
   })
 })

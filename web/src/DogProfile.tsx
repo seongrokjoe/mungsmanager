@@ -23,6 +23,7 @@ import {
   activityLabels,
   buildWeightChartPoints,
   calcDogAge,
+  checkDuplicateOwnerContact,
   filterMergeTargets,
   formatNeutered,
   getNonAllergyAvoids,
@@ -579,6 +580,7 @@ export default function DogProfile(p: Props) {
         <OwnerSplitModal
           props={p}
           group={splitOwnerGroup}
+          allOwners={owners}
           onClose={() => setSplitOwnerId(undefined)}
         />
       )}
@@ -595,58 +597,12 @@ export default function DogProfile(p: Props) {
 
       {/* 보호자 등록/수정 모달 (대표·관리자 전용) */}
       {ownerEdit && manager && (
-        <Modal
-          title={ownerEdit.id ? '보호자 정보 수정' : '보호자 등록'}
+        <OwnerEditorModal
+          props={p}
+          owner={ownerEdit}
+          allOwners={owners}
           onClose={() => setOwnerEdit(undefined)}
-        >
-          <form
-            className="stack"
-            onSubmit={async (e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              const owner = {
-                id: ownerEdit.id,
-                name: field(f, 'name'),
-                contact: field(f, 'contact') || null,
-                note: field(f, 'note'),
-              }
-              if (await p.mutate('/api/owners', { owner }, '보호자 정보를 저장했어요.')) {
-                setOwnerEdit(undefined)
-              }
-            }}
-          >
-            <p className="notice">체험 중에는 가상의 보호자 정보와 연락처만 입력해 주세요.</p>
-            <label className="field">
-              보호자명
-              <input name="name" required maxLength={100} defaultValue={ownerEdit.name} />
-            </label>
-            <label className="field">
-              연락처 (선택)
-              <input
-                name="contact"
-                maxLength={100}
-                defaultValue={ownerEdit.contact ?? ''}
-                placeholder="예: 010-0000-1234"
-              />
-            </label>
-            <p className="small muted">
-              직원 계정에서는 연락처 끝 4자리만 표시됩니다. 연락처는 아래 메모에 적지 마세요.
-            </p>
-            <label className="field">
-              보호자 메모 (선택)
-              <textarea
-                name="note"
-                rows={3}
-                maxLength={2000}
-                defaultValue={ownerEdit.note ?? ''}
-                placeholder="방문 선호 시간이나 안내 시 참고할 내용을 남겨 주세요."
-              />
-            </label>
-            <button className="btn primary" disabled={p.busy}>
-              보호자 저장
-            </button>
-          </form>
-        </Modal>
+        />
       )}
 
       {/* 강아지 프로필 등록/수정 모달 */}
@@ -677,13 +633,106 @@ export default function DogProfile(p: Props) {
   )
 }
 
+function OwnerEditorModal({
+  props: p,
+  owner,
+  allOwners,
+  onClose,
+}: {
+  props: Props
+  owner: Owner
+  allOwners: Owner[]
+  onClose: () => void
+}) {
+  const [name, setName] = useState(owner.name)
+  const [contact, setContact] = useState(owner.contact ?? '')
+  const [note, setNote] = useState(owner.note ?? '')
+
+  const dupCheck = checkDuplicateOwnerContact(name, contact, allOwners, {
+    excludeOwnerId: owner.id,
+    mode: 'edit',
+  })
+  const canSubmit = Boolean(name.trim()) && dupCheck.ok && !p.busy
+
+  return (
+    <Modal
+      title={owner.id ? '보호자 정보 수정' : '보호자 등록'}
+      onClose={onClose}
+    >
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!canSubmit) return
+          const payload = {
+            id: owner.id,
+            name: name.trim(),
+            contact: contact.trim() || null,
+            note: note.trim(),
+          }
+          if (await p.mutate('/api/owners', { owner: payload }, '보호자 정보를 저장했어요.')) {
+            onClose()
+          }
+        }}
+      >
+        <p className="notice">체험 중에는 가상의 보호자 정보와 연락처만 입력해 주세요.</p>
+        <label className="field">
+          보호자명
+          <input
+            name="name"
+            required
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        {dupCheck.hasSameName && dupCheck.message && (
+          <p className={dupCheck.ok ? 'notice small' : 'caution small'} role="status">
+            {dupCheck.message}
+          </p>
+        )}
+        <label className="field">
+          {dupCheck.hasSameName ? '연락처 (필수 · 동명이인 구분)' : '연락처 (선택)'}
+          <input
+            name="contact"
+            required={dupCheck.hasSameName}
+            maxLength={100}
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder="예: 010-0000-1234"
+          />
+        </label>
+        <p className="small muted">
+          직원 계정에서는 연락처 끝 4자리만 표시됩니다. 연락처는 아래 메모에 적지 마세요.
+        </p>
+        <label className="field">
+          보호자 메모 (선택)
+          <textarea
+            name="note"
+            rows={3}
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="방문 선호 시간이나 안내 시 참고할 내용을 남겨 주세요."
+          />
+        </label>
+        <button type="submit" className="btn primary" disabled={!canSubmit}>
+          보호자 저장
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
 function OwnerSplitModal({
   props: p,
   group,
+  allOwners,
   onClose,
 }: {
   props: Props
   group: OwnerGroup
+  allOwners: Owner[]
   onClose: () => void
 }) {
   const [selectedDogIds, setSelectedDogIds] = useState<string[]>([])
@@ -698,7 +747,9 @@ function OwnerSplitModal({
   }
 
   const validation = validateOwnerSplit(group.dogs.length, selectedDogIds, name)
+  const dupCheck = checkDuplicateOwnerContact(name, contact, allOwners, { mode: 'split' })
   const allSelected = group.dogs.length > 0 && selectedDogIds.length >= group.dogs.length
+  const canSubmit = validation.ok && dupCheck.ok && !p.busy
 
   return (
     <Modal title={`${group.owner.name} 보호자 나누기`} onClose={onClose}>
@@ -706,7 +757,7 @@ function OwnerSplitModal({
         className="stack"
         onSubmit={async (e) => {
           e.preventDefault()
-          if (!validation.ok) return
+          if (!canSubmit) return
           const payload = {
             dogIds: selectedDogIds,
             owner: {
@@ -769,9 +820,16 @@ function OwnerSplitModal({
           />
         </label>
 
+        {dupCheck.hasSameName && dupCheck.message && (
+          <p className={dupCheck.ok ? 'notice small' : 'caution small'} role="status">
+            {dupCheck.message}
+          </p>
+        )}
+
         <label className="field">
-          연락처 (선택)
+          {dupCheck.hasSameName ? '연락처 (필수 · 동명이인 구분)' : '연락처 (선택)'}
           <input
+            required={dupCheck.hasSameName}
             maxLength={100}
             value={contact}
             onChange={(e) => setContact(e.target.value)}
@@ -794,7 +852,7 @@ function OwnerSplitModal({
           <p className="small muted">{validation.reason}</p>
         )}
 
-        <button type="submit" className="btn primary" disabled={!validation.ok || p.busy}>
+        <button type="submit" className="btn primary" disabled={!canSubmit}>
           <Split size={16} />보호자 나누기 저장
         </button>
       </form>
