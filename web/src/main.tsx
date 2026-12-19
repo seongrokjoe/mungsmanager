@@ -5,7 +5,7 @@ import {
   BarChart3, BookOpen, CalendarDays, ShoppingBag, ChefHat, ChevronRight,
   CircleUserRound, ClipboardList, CookingPot, Dog, Ellipsis, History, House,
   LoaderCircle, LogOut, Package, Plus, RefreshCw, ShoppingBasket,
-  Sparkles, Smartphone, NotebookPen, Layers, ClipboardCheck, Link2, Tag, Activity, Wallet, type LucideIcon
+  Sparkles, Smartphone, NotebookPen, Layers, ClipboardCheck, Link2, Tag, Activity, Wallet, Bell, type LucideIcon
 } from 'lucide-react'
 import type { Page, Props, Session, State } from './types'
 import { Modal, add as addDays } from './ui'
@@ -24,6 +24,8 @@ import Login from './Login'
 import Nutrition from './Nutrition'
 import Production from './Production'
 import Settlement from './Settlement'
+import Notifications from './Notifications'
+import { resolveNotificationTarget } from './notificationsMath'
 import 'pretendard/dist/web/variable/pretendardvariable.css'
 import './styles.css'
 import './shell.css'
@@ -32,7 +34,7 @@ const navigation: Record<Page,[string,LucideIcon]> = {
   home:['홈',House], calendar:['캘린더',CalendarDays], bookings:['예약 관리',ClipboardList], consult:['수업 진행',NotebookPen],
   prep:['수업 준비',CookingPot], shopping:['장보기',ShoppingBasket], stock:['재고 관리',Package], inventory:['LOT·소비기한',Layers], tasks:['업무',ClipboardCheck],
   recipes:['레시피 관리',BookOpen], dogs:['고객 · 강아지',Dog], production:['생산 관리',ChefHat],
-  orders:['주문 관리',ShoppingBag], integrations:['스토어·캘린더 연동',Link2], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], install:['홈 화면에 추가하기',Smartphone], catalog:['구매처·가격',Tag], nutrition:['영양 분석',Activity], settlement:['정산',Wallet], more:['더보기',Ellipsis]
+  orders:['주문 관리',ShoppingBag], integrations:['스토어·캘린더 연동',Link2], reports:['월간 리포트',BarChart3], assistant:['업무 비서',Sparkles], audit:['변경 이력',History], install:['홈 화면에 추가하기',Smartphone], catalog:['구매처·가격',Tag], nutrition:['영양 분석',Activity], settlement:['정산',Wallet], notifications:['알림',Bell], more:['더보기',Ellipsis]
 }
 const links = (Object.keys(navigation) as Page[]).filter(p=>p!=='more')
 const bottom: Page[] = ['home','calendar','prep','shopping','more']
@@ -84,9 +86,11 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
   const [profile,showProfile] = useState(false)
   const [alert,announce] = useState('')
   const [stale,markStale] = useState(false)
+  const [unreadNotifs,setUnreadNotifs] = useState(0)
   const lock = useRef(false)
   const mutating = useRef(false)
   const customRangeAt = useRef(0)
+  const handledUrl = useRef(false)
   const hide = useRef<number|undefined>(undefined)
   function toast(text:string) {
     clearTimeout(hide.current)
@@ -101,13 +105,53 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
     setState(data)
     changeRange([from||data.today,to||data.today])
   }
-  useEffect(()=>{load().catch(err=>isExpired(err)?exit():fail(message(err)))},[])
+  async function refreshNotifications() {
+    try {
+      const data = await api<{unread?:number}>('/api/notifications?limit=50')
+      if(typeof data.unread==='number') setUnreadNotifs(data.unread)
+    } catch {
+      // 알림 API가 아직 없거나 일시 오류일 때 앱을 깨뜨리지 않는다.
+    }
+  }
+  useEffect(()=>{
+    load().catch(err=>isExpired(err)?exit():fail(message(err)))
+    void refreshNotifications()
+  },[])
+  useEffect(()=>{
+    if(!state || handledUrl.current) return
+    handledUrl.current = true
+    const params = new URLSearchParams(location.search)
+    const screen = params.get('screen')
+    const id = params.get('id')
+    if(screen) {
+      const target = resolveNotificationTarget({screen, relatedId: id}, state.workshop.bookings, session.role)
+      if(target) {
+        if(target.page==='consult' && target.consultBookingId) openConsult(target.consultBookingId)
+        else go(target.page)
+      }
+      history.replaceState(null, '', location.pathname)
+    }
+  },[state])
+  useEffect(()=>{
+    if(!state || !('serviceWorker' in navigator)) return
+    const onSwMessage = (ev: MessageEvent) => {
+      const msg = ev.data
+      if(!msg || msg.type!=='mungs:navigate') return
+      const target = resolveNotificationTarget({screen: String(msg.screen||''), relatedId: msg.id ? String(msg.id) : null}, state.workshop.bookings, session.role)
+      if(!target) return
+      if(target.page==='consult' && target.consultBookingId) openConsult(target.consultBookingId)
+      else go(target.page)
+    }
+    navigator.serviceWorker.addEventListener('message', onSwMessage)
+    return ()=>navigator.serviceWorker.removeEventListener('message', onSwMessage)
+  },[state, session.role])
   useEffect(()=>{
     if(!state) return
     let active=true
     const refresh=async()=>{
       if(document.hidden || lock.current || document.querySelector('dialog[open]')) return
       const query=page==='home'?'':'?from='+range[0]+'&to='+range[1]
+      void refreshNotifications()
       try {
         const data=await api<State>('/api/state'+query)
         if(!active || lock.current || document.querySelector('dialog[open]')) return
@@ -225,7 +269,16 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
           <span className="pill demo">체험용</span>
         </div>
         <div className="row head-actions">
-          <button aria-label="새로고침" className="icon-btn" disabled={busy} onClick={()=>setRange(from,to)}><RefreshCw size={18} className={busy?'spin':''}/></button>
+          <button
+            type="button"
+            aria-label={unreadNotifs>0?`알림 (안 읽음 ${unreadNotifs}건)`:'알림'}
+            className={'icon-btn head-bell'+(page==='notifications'?' active':'')}
+            onClick={()=>go('notifications')}
+          >
+            <Bell size={18}/>
+            {unreadNotifs>0&&<span className="head-bell-badge" aria-hidden="true">{unreadNotifs>99?'99+':unreadNotifs}</span>}
+          </button>
+          <button aria-label="새로고침" className="icon-btn" disabled={busy} onClick={()=>{setRange(from,to);void refreshNotifications()}}><RefreshCw size={18} className={busy?'spin':''}/></button>
           <button className="icon-btn mobile-profile" aria-label="내 계정" onClick={()=>showProfile(true)}><CircleUserRound/></button>
           {['home','bookings','calendar'].includes(page)&&<button className="btn primary add-booking" onClick={add}><Plus size={19}/>예약 등록</button>}
         </div>
@@ -244,6 +297,7 @@ function Workspace({session,exit}: {session:Session;exit:()=>void}) {
         :page==='catalog'?<Catalog {...props}/>
         :page==='nutrition'?<Nutrition {...props}/>
         :page==='settlement'?<Settlement {...props}/>
+        :page==='notifications'?<Notifications {...props} onUnreadChange={setUnreadNotifs}/>
         :page==='more'? <div className="stack">
           <AlertsPanel state={state} go={go} openConsult={openConsult} compact/>
           <div className="card stack">

@@ -8,3 +8,53 @@ self.addEventListener('fetch', event => {
     { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
   )))
 })
+
+self.addEventListener('push', event => {
+  let payload = {}
+  if (event.data) {
+    try {
+      payload = event.data.json()
+    } catch {
+      payload = { title: 'MungsManager 알림', body: event.data.text() }
+    }
+  }
+  const title = payload.title || 'MungsManager 알림'
+  const body = payload.body || ''
+  const data = {
+    id: payload.id || '',
+    screen: payload.screen || 'notifications',
+    relatedId: payload.relatedId || '',
+  }
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icon.svg',
+      badge: '/icon.svg',
+      tag: data.id || undefined,
+      data,
+    })
+  )
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const data = event.notification.data || {}
+  const screen = data.screen || 'notifications'
+  const id = data.relatedId || ''
+  const params = new URLSearchParams()
+  if (screen) params.set('screen', screen)
+  if (id) params.set('id', id)
+  const targetUrl = '/?' + params.toString()
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin)) {
+          client.postMessage({ type: 'mungs:navigate', screen, id })
+          return client.focus()
+        }
+      }
+      return self.clients.openWindow(targetUrl)
+    })
+  )
+})
