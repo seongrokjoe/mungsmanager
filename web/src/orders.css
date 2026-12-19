@@ -1,13 +1,10 @@
-/* 주문 조회 전용 화면 (계약 v11) — styles.css 디자인 토큰만 사용, 하드코딩 색상 금지 */
+/* 장부(Ledger) 디자인 시스템 — 주문 관리 (Orders.tsx + orders.css)
+   상자·그림자·큰 라운드 금지, 가로 괘선 표, 점+글자 상태, 명조 제목 */
+
 .ord {
-  --o-xs: 4px;
-  --o-sm: 8px;
-  --o-md: 16px;
-  --o-lg: 24px;
-  --o-on-accent: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: var(--o-md);
+  gap: var(--space-5);
   min-width: 0;
 }
 
@@ -19,17 +16,17 @@
 .ord-banner {
   display: flex;
   align-items: flex-start;
-  gap: var(--o-sm);
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--warn-line);
-  background: var(--peach);
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border-left: 3px solid var(--amber);
+  background: var(--amber-tint);
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .ord-banner svg {
-  color: var(--warn);
+  color: var(--amber);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -37,25 +34,20 @@
 .ord-card {
   display: flex;
   flex-direction: column;
-  gap: var(--o-md);
-  padding: var(--o-md);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
+  gap: var(--space-4);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: none;
   min-width: 0;
 }
 
-@media (min-width: 900px) {
-  .ord-card {
-    padding: var(--o-lg);
-  }
-}
-
+/* 필터 칩 (모서리 0, 밑줄/먹선 절제형) */
 .ord-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--o-sm);
+  gap: 6px;
 }
 
 .ord-chip {
@@ -63,26 +55,25 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 13px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: transparent;
   color: var(--ink-secondary);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .ord-chip:hover {
-  background: var(--surface-hover);
+  background: var(--paper-deep);
   color: var(--ink);
 }
 
 .ord-chip.active {
-  border-color: var(--pine);
-  background: var(--pine);
-  color: var(--o-on-accent);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .ord-chip-count {
@@ -93,7 +84,7 @@
 .ord-search-row {
   display: flex;
   align-items: center;
-  gap: var(--o-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -107,37 +98,38 @@
 
 .ord-search svg {
   position: absolute;
-  left: 12px;
-  color: var(--muted);
+  left: 6px;
+  color: var(--ink-muted);
   pointer-events: none;
 }
 
 .ord-search input {
   width: 100%;
-  min-height: 44px;
-  padding: 0 12px 0 38px;
+  min-height: 38px;
+  padding: 6px 4px 6px 30px;
 }
 
-/* 행 단위 주문 목록 표 */
+/* 장부 행 단위 주문 표 (세로선 없음, 가로 괘선) */
 .ord-table {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  border-radius: var(--radius);
   min-width: 0;
 }
 
 .ord-row {
   display: grid;
   grid-template-columns: 112px minmax(0, 1.4fr) minmax(0, 1fr) 98px 92px 72px;
-  gap: var(--o-sm);
+  gap: var(--space-2);
   align-items: center;
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--line);
+  min-height: var(--row-h);
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--rule-light);
   font-size: 14px;
   min-width: 0;
-  background: var(--surface);
+  background: transparent;
 }
 
 .ord-row.staff-cols {
@@ -149,10 +141,12 @@
 }
 
 .ord-row.ord-thead {
-  background: var(--surface-subtle);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  background: transparent;
+  border-bottom: 1px solid var(--ink);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.05em;
+  font-weight: 700;
 }
 
 .ord-cell {
@@ -166,42 +160,64 @@
 .ord-mlabel {
   display: none;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-muted);
   margin-right: 6px;
 }
 
-.ord-row .btn {
-  min-height: 44px;
-}
-
+/* 상태: 점 + 글자 (배지 상자 금지) */
 .ord-badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  font-weight: 650;
+  background: transparent;
   color: var(--ink-secondary);
   white-space: nowrap;
 }
 
+.ord-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  flex-shrink: 0;
+}
+
 .ord-badge.ok {
-  background: var(--mint);
-  color: var(--pine);
+  color: var(--verdigris);
+}
+
+.ord-badge.ok::before {
+  background: var(--verdigris);
 }
 
 .ord-badge.warn {
-  border-color: var(--warn-line);
-  background: var(--peach);
-  color: var(--warn);
+  color: var(--amber);
+}
+
+.ord-badge.warn::before {
+  background: var(--amber);
 }
 
 .ord-badge.danger {
-  border-color: var(--danger-line);
-  background: var(--danger-soft);
-  color: var(--clay);
+  color: var(--vermilion);
+}
+
+.ord-badge.danger::before {
+  background: var(--vermilion);
+}
+
+@media (max-width: 899px) {
+  .ord-chip,
+  .ord-search input,
+  .ord-row .btn {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 760px) {
@@ -211,8 +227,8 @@
   .ord-row,
   .ord-row.staff-cols {
     grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-    padding: 12px;
+    gap: 5px;
+    padding: 11px 2px;
   }
   .ord-cell.r {
     text-align: left;
@@ -226,9 +242,8 @@
 .ord-detail-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
 }
 
 .ord-detail-row {
@@ -236,8 +251,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--rule-light);
   font-size: 14px;
 }
 
@@ -246,8 +261,8 @@
 }
 
 .ord-detail-row span {
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
   flex-shrink: 0;
 }
 
@@ -257,11 +272,10 @@
 }
 
 .ord-empty {
-  padding: var(--o-md);
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--line-strong);
-  background: var(--paper);
-  color: var(--muted);
+  padding: 24px 8px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-muted);
   font-size: 14px;
   text-align: center;
 }
