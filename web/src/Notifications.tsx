@@ -293,11 +293,22 @@ export default function Notifications(
       }
 
       const reg = await ensureServiceWorkerRegistration()
+      const expectedKey = urlBase64ToUint8Array(String(keyData.publicKey))
       let sub = await reg.pushManager.getSubscription()
+      if (sub?.options?.applicationServerKey) {
+        const existingKey = new Uint8Array(sub.options.applicationServerKey)
+        const sameKey =
+          existingKey.length === expectedKey.length &&
+          existingKey.every((b, idx) => b === expectedKey[idx])
+        if (!sameKey) {
+          await sub.unsubscribe()
+          sub = null
+        }
+      }
       if (!sub) {
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(String(keyData.publicKey)),
+          applicationServerKey: expectedKey,
         })
       }
 
