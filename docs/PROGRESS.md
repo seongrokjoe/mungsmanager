@@ -55,3 +55,12 @@
 공방 실데이터를 읽거나 이관하지 않았다. 개인 라이브러리, 구매 계정, 실제 네이버·구글·OpenAI API를 사용하지 않았다. GitHub 원격과 공개 서버는 만들지 않았다. 실제 아이폰 사용, HTTPS 설치, 직원별 실제 인증, 외부 연동, 24시간 장기 운영은 추후 검증이 필요하다.
 
 다음 작업은 [TASKS](TASKS.md), 실행 재현은 [README](../README.md), 검증 결과는 [TEST_REPORT](TEST_REPORT.md)를 참고한다.
+
+## 2026-12-19 · 디자인 시안 5종 (기능·API 변경 없음)
+
+- 요청: 기능·로직·DB·API는 유지하고 프론트엔드 디자인 전면 재설계. 먼저 서로 다른 5개 콘셉트를 같은 기능·데이터로 비교.
+- 설계서 `docs/DESIGN_CONCEPTS.md`, 공통 가상 데이터·계산 `web/public/concepts/shared/`(Claude), 비교 첫 화면 `web/public/concepts/index.html`.
+- 시안: C1 장부·C5 격자(Antigravity B, 1ac42fc), C2 작업대·C3 주방 보드(Antigravity A, 3b32181), C4 계절 일지(Codex, f9da82b). 각 시안은 필수 화면 7개(오늘·캘린더·재고·장보기·생산·레시피·수업 진행)와 구성 요소 견본, 대표/직원 전환을 갖는다.
+- 확인: 작업자별 1440·1280·390 폭 넘침 0·콘솔 오류 0 보고, 총괄이 외부 검토 링크로 1280·390 폭 오늘·재고·생산·수업 진행 화면을 다시 확인.
+- 원격 검토: 사용자가 PC 근처에 없을 때가 많아 확인 단계마다 PC 페어링 없이 열리는 링크를 준다. `node scripts/review-share.mjs 5199`(시안 폴더만 읽기 전용) + `.tools/cloudflared/cloudflared.exe tunnel --url http://127.0.0.1:5199`(임시 주소, 재시작 시 바뀜). 앱·API·DB는 노출하지 않는다.
+- 다음: 대표가 시안을 고르면 그 디자인 시스템을 web/src 전체 화면에 적용.
