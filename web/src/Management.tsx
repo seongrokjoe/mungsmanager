@@ -54,6 +54,12 @@ function Inventory(p: Props) {
   const [edit, setEdit] = useState<Ingredient>()
   const [active, setActive] = useState<Ingredient>()
   const [kind, setKind] = useState<StockKind>('receive')
+  const [flashedId, setFlashedId] = useState<string>()
+
+  const flashIngredient = (id: string) => {
+    setFlashedId(id)
+    window.setTimeout(() => setFlashedId(prev => prev === id ? undefined : prev), 900)
+  }
 
   const { ingredients } = p.state.workshop
   const manager = p.session.role !== 'staff'
@@ -168,17 +174,27 @@ function Inventory(p: Props) {
   return <>
     <Period from={p.from} to={p.to} today={p.state.today} setRange={p.setRange} />
 
-    <div className="mg-summary between wrap">
-      <div className="mg-summary-counts tabular">
-        <span className={'dl-status ' + (forecast.shortageCount > 0 ? 'danger' : 'muted')}>
-          부족 <b>{forecast.shortageCount}종</b>
-        </span>
-        <span className="muted" aria-hidden="true">·</span>
-        <span className={'dl-status ' + (forecast.lowCount > 0 ? 'warn' : 'muted')}>
-          부족 예상 <b>{forecast.lowCount}종</b>
-        </span>
+    <div className="figure-strip">
+      <div className="figure-cell">
+        <span className="figure-label">부족 (보유 &lt; 소요)</span>
+        <span className={'figure-value' + (forecast.shortageCount > 0 ? ' vermilion' : '')}>{forecast.shortageCount}종</span>
+        <span className="figure-note">즉시 확인 필요</span>
       </div>
-      <span className="small muted">전체 {ingredients.length}종 · 선택 기간 소요 기준</span>
+      <div className="figure-cell">
+        <span className="figure-label">부족 예상</span>
+        <span className={'figure-value' + (forecast.lowCount > 0 ? ' amber' : '')}>{forecast.lowCount}종</span>
+        <span className="figure-note">안전재고 포함 기준</span>
+      </div>
+      <div className="figure-cell">
+        <span className="figure-label">여유</span>
+        <span className="figure-value verdigris">{Math.max(0, ingredients.length - forecast.shortageCount - forecast.lowCount)}종</span>
+        <span className="figure-note">전체 {ingredients.length}종 중</span>
+      </div>
+      <div className="figure-cell">
+        <span className="figure-label">조회 기간</span>
+        <span className="figure-value" style={{ fontSize: '19px' }}>{p.from === p.to ? p.from.slice(5).replace('-', '.') : `${p.from.slice(5).replace('-', '.')} – ${p.to.slice(5).replace('-', '.')}`}</span>
+        <span className="figure-note">선택 기간 소요 기준</span>
+      </div>
     </div>
 
     <SearchBar filter={filter} setFilter={setFilter} hint="재료 또는 구매처 검색">
@@ -239,9 +255,21 @@ function Inventory(p: Props) {
       columns={columns}
       groups={groups}
       rowKey={r => r.ingredient.id}
-      rowClassName={r => r.status === 'shortage' ? 'dl-tone-danger' : r.status === 'low' ? 'dl-tone-warn' : undefined}
+      rowClassName={r => {
+        const tone = r.status === 'shortage' ? 'dl-tone-danger' : r.status === 'low' ? 'dl-tone-warn' : ''
+        const fl = flashedId === r.ingredient.id ? 'dl-flash' : ''
+        return [tone, fl].filter(Boolean).join(' ') || undefined
+      }}
       onRowClick={r => openStock(r.ingredient, 'receive')}
       empty="조건에 맞는 재료가 없어요."
+      footer={
+        <>
+          <span>표시 합계 ({filteredRows.length}종)</span>
+          <span className="tabular">
+            보유 {grams(filteredRows.reduce((s, r) => s + r.ingredient.stock, 0))} · 소요 {grams(filteredRows.reduce((s, r) => s + r.required, 0))}
+          </span>
+        </>
+      }
       renderMobile={r => (
         <div className="dl-mobile">
           <div className="dl-m-left">
@@ -330,6 +358,7 @@ function Inventory(p: Props) {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
           if (await p.mutate('/api/stock', { ingredientId: active.id, kind, grams: Number(f.get('grams')), note: field(f, 'note') }, stockLabels[kind] + ' 내역을 저장했어요.')) {
+            flashIngredient(active.id)
             setActive(undefined)
           }
         }}>
@@ -368,7 +397,10 @@ function Inventory(p: Props) {
           packGrams: Number(f.get('packGrams')),
           loss: fromPct(Number(f.get('lossPercent'))),
         }
-        if (await p.mutate('/api/ingredients', { ingredient }, '재료 정보를 저장했어요.')) setEdit(undefined)
+        if (await p.mutate('/api/ingredients', { ingredient }, '재료 정보를 저장했어요.')) {
+          if (edit.id) flashIngredient(edit.id)
+          setEdit(undefined)
+        }
       }}>
         {linked ? <label className="field">재료명<input name="name" readOnly value={edit.name} />
           <small className="muted">레시피나 식이 주의에 연결된 이름은 유지해요.</small></label>
@@ -423,8 +455,11 @@ function Audit({ revision }: { revision: number }) {
       .catch(() => { if (!controller.signal.aborted) fail(true) })
     return () => controller.abort()
   }, [revision])
-  return <section className="card stack">
-    <h2>최근 변경 내역</h2>
+  return <section className="stack">
+    <div className="ledger-head">
+      <h2>최근 변경 내역</h2>
+      {rows && <span className="small muted tabular">{rows.length}건</span>}
+    </div>
     {error ? <p className="warning">변경 내역을 불러오지 못했어요.</p> : !rows ? <p>불러오는 중…</p> : !rows.length ? <p className="muted">저장한 변경 사항이 아직 없어요.</p> :
       <ul className="mg-list">{rows.map(row => {
         const [group, , op] = row.action.split('/')
@@ -493,6 +528,12 @@ function RecipePartsTable({ recipe, w }: { recipe: Recipe; w: Workshop }) {
     groups={groups}
     rowKey={r => r.ingredientId}
     empty="등록된 재료가 없어요."
+    footer={
+      <>
+        <span>투입 합계 ({recipe.parts.length}종)</span>
+        <span className="tabular">{grams(totalGrams)} · 100%</span>
+      </>
+    }
   />
 }
 

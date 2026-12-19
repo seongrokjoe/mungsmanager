@@ -419,6 +419,12 @@ export default function Tasks(props: TasksProps) {
               return undefined
             }}
             onRowClick={(t) => setSelectedTaskId(t.id)}
+            footer={
+              <>
+                <span>표시 업무</span>
+                <span className="tabular">{visibleTasks.length}건</span>
+              </>
+            }
           />
         )}
       </section>

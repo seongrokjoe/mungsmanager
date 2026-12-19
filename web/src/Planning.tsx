@@ -169,18 +169,40 @@ function Shopping(props: Props) {
       <button className="btn no-print" onClick={() => setRange(earlier.from, to)}>{shortDate(earlier.from)}부터 합산하기</button>
     </div>}
 
-    <div className="card plan-summary between wrap">
-      <div>
-        <p>구매 필요 · {purchaseLines.length}종{unavailable.length > 0 ? ` (구매 불가 ${unavailable.length}종)` : ''}</p>
-        <h2>{prices ? won(plan.amount) : stores.length + '곳'} <small>{prices ? '예상 결제액 (배송비 포함)' : '구매처'}</small></h2>
+    <div className="figure-strip">
+      <div className="figure-cell">
+        <span className="figure-label">구매 필요 품목</span>
+        <span className="figure-value">{purchaseLines.length}종</span>
+        <span className="figure-note">{unavailable.length > 0 ? `구매 불가 ${unavailable.length}종 포함` : `${stores.length}개 구매처`}</span>
       </div>
-      {!!(purchaseLines.length || unavailable.length) && <div className="row no-print">
-        <button className="btn" onClick={copy}><ClipboardCopy size={17} />목록 복사</button>
-        <button className="icon-btn desktop-print" onClick={() => window.print()} aria-label="장보기 인쇄"><Printer size={18} /></button>
-      </div>}
+      <div className="figure-cell">
+        <span className="figure-label">{prices ? '예상 결제액' : '구매처'}</span>
+        <span className="figure-value">{prices ? won(plan.amount) : `${stores.length}곳`}</span>
+        <span className="figure-note">{prices ? '배송비 포함 · 실제 결제 없음' : '실제 주문 미진행'}</span>
+      </div>
+      <div className="figure-cell">
+        <span className="figure-label">총 포장 수량</span>
+        <span className="figure-value">{purchaseLines.reduce((sum, l) => sum + l.packs, 0)}팩</span>
+        <span className="figure-note">안전재고 포함 올림</span>
+      </div>
+      <div className="figure-cell">
+        <span className="figure-label">조회 기간</span>
+        <span className="figure-value" style={{ fontSize: '19px' }}>{from === to ? shortDate(from) : `${from.slice(5).replace('-', '.')} – ${to.slice(5).replace('-', '.')}`}</span>
+        <span className="figure-note">예정 수업·생산 합산</span>
+      </div>
     </div>
 
-    <p className="small muted">선택 기간의 예정 수업과 생산에 안전재고를 더하고 보유량 및 입고 예정량을 뺐어요. {prices ? '구매처별 배송비와 무료배송 조건을 반영한 예상 결제액이며 실제 주문은 진행되지 않아요.' : '실제 주문은 진행되지 않아요.'}</p>
+    {!!(purchaseLines.length || unavailable.length) && <div className="between wrap no-print">
+      <p className="small muted">선택 기간의 예정 수업과 생산에 안전재고를 더하고 보유량 및 입고 예정량을 뺐어요. {prices ? '구매처별 배송비와 무료배송 조건을 반영한 예상 결제액이며 실제 주문은 진행되지 않아요.' : '실제 주문은 진행되지 않아요.'}</p>
+      <div className="row">
+        <button className="btn primary" onClick={copy}><ClipboardCopy size={16} />목록 복사</button>
+        <button className="icon-btn desktop-print" onClick={() => window.print()} aria-label="장보기 인쇄"><Printer size={18} /></button>
+      </div>
+    </div>}
+
+    {!(purchaseLines.length || unavailable.length) && (
+      <p className="small muted">선택 기간의 예정 수업과 생산에 안전재고를 더하고 보유량 및 입고 예정량을 뺐어요.</p>
+    )}
 
     {unavailable.length > 0 && <section className="card stack" aria-label="품절 또는 구매 불가 재료">
       <div className="between wrap">
@@ -226,9 +248,9 @@ function Shopping(props: Props) {
     {!purchaseLines.length && !unavailable.length && <p className="card row"><CheckCircle2 />추가로 구매할 재료가 없어요.</p>}
 
     <div className="stack">
-      {groups.map(group => <section className="card stack shopping-group" key={group.name}>
-        <div className="between wrap">
-          <h2 className="row store"><Store size={19} />{group.name}<span className="small muted">({group.items.length}종)</span></h2>
+      {groups.map(group => <section className="stack shopping-group" key={group.name}>
+        <div className="ledger-head">
+          <h2 className="row store"><Store size={17} />{group.name}<span className="small muted">({group.items.length}종)</span></h2>
           {prices && group.total && <div className="row wrap">
             <span className={'pill ' + (group.total.shippingFee === 0 ? '' : 'warn')}>
               <Truck size={13} />{group.total.shippingFee === 0 ? '무료배송' : `배송비 ${won(group.total.shippingFee)}`}
@@ -237,7 +259,7 @@ function Shopping(props: Props) {
           </div>}
         </div>
         {prices && group.total && (
-          <p className="small muted tabular">
+          <p className="small muted tabular" style={{ marginTop: '-6px' }}>
             상품 소계 {won(group.total.subtotal)} · {group.total.reason}
           </p>
         )}
@@ -248,6 +270,16 @@ function Shopping(props: Props) {
           columns={shoppingColumns}
           rowKey={r => r.key}
           onRowClick={r => setDetail(r)}
+          footer={
+            <>
+              <span>{group.name} 소계 ({group.items.length}종)</span>
+              <span className="tabular">
+                {prices && group.total
+                  ? won(group.total.amount)
+                  : `${group.items.reduce((s, r) => s + r.line.packs, 0)}팩`}
+              </span>
+            </>
+          }
         />
       </section>)}
     </div>
@@ -639,9 +671,9 @@ function Prep({ state: { workshop: w, plan }, go, session }: Props) {
     </div>
 
     {view === 'all' ? <>
-      <div className="between wrap">
+      <div className="ledger-head">
         <h2>준비 재료 {needs.length}종</h2>
-        {prices && <b className="tabular">재료비 {won(plan.cost)}</b>}
+        {prices && <b className="tabular">예상 재료비 {won(plan.cost)}</b>}
       </div>
       <p className="muted small">
         기간 내 예정된 수업과 판매용 생산을 합산했어요. 완료한 일정은 개별 계량표에서 볼 수 있어요.
@@ -653,6 +685,15 @@ function Prep({ state: { workshop: w, plan }, go, session }: Props) {
         groups={prepGroups}
         rowKey={r => r.ingredientId}
         empty="준비할 일정이 없어요."
+        footer={
+          <>
+            <span>합계 ({prepRows.length}종)</span>
+            <span className="tabular">
+              {grams(prepRows.reduce((s, r) => s + r.totalNet, 0))}
+              {prices ? ` · ${won(plan.cost)}` : ''}
+            </span>
+          </>
+        }
         renderMobile={r => (
           <div className="dl-mobile">
             <div className="dl-m-left">
