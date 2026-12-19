@@ -607,7 +607,7 @@ export default function Catalog(props: Props) {
 
   return (
     <div className="cat">
-      <div className="cat-tabs" role="tablist" aria-label="구매처·가격 탭">
+      <div className="segments cat-tabs" role="tablist" aria-label="구매처·가격 탭">
         <button
           type="button"
           role="tab"

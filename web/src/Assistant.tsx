@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Send, Sparkles, Clock3 } from 'lucide-react'
+import { Send } from 'lucide-react'
 import type { Props } from './types'
+import './assistant.css'
 
 interface Answer { text:string; revision:number; preview?:{kind:string;ingredientId:string;grams:number;note:string} }
 interface Automation { heartbeat:string; paused:boolean; jobs:{key:string;title:string;status:string;at:string;summary:string}[] }
@@ -42,9 +43,9 @@ export default function Assistant(p:Props){
       setAnswer(await r.json())
     }catch{p.toast('요청을 다시 확인해 주세요.')}finally{setWaiting(false)}
   }
-  return <div className="grid">
-    <section className="card stack">
-      <div className="row"><Sparkles size={19}/><h2>무엇을 도와드릴까요?</h2></div>
+  return <div className="assistant-book">
+    <section className="stack">
+      <h2>무엇을 도와드릴까요?</h2>
       <p className="small muted">정해진 문장을 이해하는 체험용 비서예요. 외부 AI로 데이터를 보내지 않아요.</p>
       <form className="stack" onSubmit={e=>{e.preventDefault();ask(message)}}>
         <textarea rows={2} required aria-label="비서에게 요청" placeholder={examples[0]} maxLength={200} value={message} onChange={e=>{setMessage(e.target.value);setAnswer(undefined)}} disabled={waiting}/>
@@ -61,17 +62,17 @@ export default function Assistant(p:Props){
           </div>)}
       </div>}
       <h3>이렇게 말해보세요</h3>
-      <div className="row wrap">{examples.map(t=><button key={t} className="btn small mg-prompt" disabled={waiting||p.busy} onClick={()=>ask(t)}>{t}</button>)}</div>
+      <div className="assistant-prompts">{examples.map(t=><button key={t} className="assistant-prompt" disabled={waiting||p.busy} onClick={()=>ask(t)}>{t}</button>)}</div>
     </section>
-    <section className="card stack">
-      <div className="between wrap"><div className="row"><Clock3 size={19}/><h2>자동 업무</h2></div>
+    <section className="stack">
+      <div className="between wrap"><h2>자동 업무</h2>
         {worker&&<span className={'pill '+(worker.paused||failed?'warn':'')}>{failed?'확인 필요':worker.paused?'정지됨':'실행 중'}</span>}
       </div>
       <p className="muted small">이 PC의 서버가 켜져 있을 때 당일 브리핑과 다음 날 준비표를 자동으로 작성해요.</p>
       {failed?<p className="warning">자동 업무 상태를 확인할 수 없어요.</p>:worker&&<>
         <p className="small muted">마지막 신호 · {worker.heartbeat?time(worker.heartbeat):'대기 중'}</p>
         {worker.jobs.length===0&&<p>아직 실행된 업무가 없어요.</p>}
-        {worker.jobs.slice(0,6).map(j=><div key={j.key} className="stack mg-job">
+        {worker.jobs.slice(0,6).map(j=><div key={j.key} className="stack assistant-job">
           <div className="between wrap"><b>{j.title}</b><span>{statuses[j.status]??j.status}</span></div>
           <span className="muted">{time(j.at)}</span>
           <p className="mg-preserve">{j.summary}</p>

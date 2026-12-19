@@ -1,649 +1,167 @@
-/* 영양 분석 화면 (계약 v9) — styles.css 디자인 토큰만 사용, 하드코딩 색상 금지 */
-.nutr,
-.nutr-summary {
-  --n-xs: 4px;
-  --n-sm: 8px;
-  --n-md: 16px;
-  --n-lg: 24px;
-  --n-on-accent: var(--surface);
+.nutr, .nutr-card {
   display: flex;
   flex-direction: column;
-  gap: var(--n-md);
+  gap: var(--space-4);
   min-width: 0;
 }
 
-.nutr .num,
-.nutr-summary .num {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-}
+.nutr { gap: var(--space-5); }
+.nutr-card + .nutr-card { border-top: 1px solid var(--ink); padding-top: var(--space-4); }
 
-/* 상단 탭 전환 */
-.nutr-tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--n-xs);
-  padding: var(--n-xs);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
-  align-self: flex-start;
-  max-width: 100%;
-}
-
-.nutr-tab {
+.nutr-tabs.segments { gap: var(--space-5); }
+.nutr-tabs .nutr-tab, .nutr-title, .nutr-badge {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--n-sm);
-  min-height: 44px;
-  padding: 0 var(--n-md);
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  background: transparent;
+  gap: var(--space-2);
 }
-
-.nutr-tab:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.nutr-tab.active {
-  background: var(--surface);
-  color: var(--pine);
-  box-shadow: var(--shadow);
-}
-
-@media (max-width: 600px) {
-  .nutr-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-  .nutr-tab {
-    padding: 0 var(--n-sm);
-    font-size: 13px;
-  }
-}
-
-/* 카드 공통 */
-.nutr-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--n-md);
-  padding: var(--n-md);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-  min-width: 0;
-}
-
-@media (min-width: 900px) {
-  .nutr-card {
-    padding: var(--n-lg);
-  }
-}
+.nutr-tabs .nutr-tab { font-size: var(--text-base); }
+.nutr-tabs .nutr-tab.active { color: var(--ink); border-color: var(--ink); font-weight: 700; }
+.nutr-tab:not(.active):hover { color: var(--vermilion); }
 
 .nutr-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--n-sm);
   flex-wrap: wrap;
-  padding-bottom: var(--n-sm);
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-3);
+}
+.nutr-title { font: bold var(--text-lg)/1.5 var(--font-serif); }
+.nutr-sub, .nutr-badge, .nutr-empty { font-size: var(--text-sm); color: var(--ink-muted); }
+.nutr-sub { margin-top: var(--space-1); }
+.nutr-badge.ok { color: var(--verdigris); }
+.nutr-badge.warn { color: var(--amber); }
+.nutr-badge.danger, .nutr-error { color: var(--vermilion); }
+.nutr-badge:is(.ok, .warn, .danger)::before {
+  content: '';
+  width: var(--space-1);
+  height: var(--space-1);
+  background: currentColor;
+}
+.nutr-empty { padding-block: var(--space-4); border-block: 1px solid var(--rule-light); }
+.nutr .num { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 600px) {
+  .nutr-tabs.segments { gap: var(--space-3); }
+  .nutr-tabs .nutr-tab { font-size: var(--text-sm); gap: var(--space-1); }
+  .nutr-tab svg { display: none; }
 }
 
-.nutr-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--n-sm);
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.nutr-title svg {
-  color: var(--pine);
-}
-
-.nutr-sub {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-/* 배지 */
-.nutr-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--n-xs);
-  padding: 3px var(--n-sm);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
-}
-
-.nutr-badge.ok {
-  border-color: var(--line);
-  background: var(--mint);
-  color: var(--pine);
-}
-
-.nutr-badge.warn {
-  border-color: var(--warn-line);
-  background: var(--peach);
-  color: var(--warn);
-}
-
-.nutr-badge.danger {
-  border-color: var(--danger-line);
-  background: var(--danger-soft);
-  color: var(--clay);
-}
-
-/* 필터 · 입력 컨트롤 */
-.nutr-controls {
+.nutr-controls, .nutr-editor-grid, .nutr-basis-group {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--n-sm);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
-
-@media (min-width: 720px) {
-  .nutr-controls {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--n-md);
-  }
-}
-
-.nutr-quick-row {
+.nutr-controls { grid-template-columns: 1.1fr 1.2fr 1fr 1fr; }
+.nutr-editor-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nutr-quick-row, .nutr-flow, .nutr-meter-row, .nutr-actions, .nutr-summary-feed {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.nutr-chip {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-secondary);
-  font-size: 13px;
-  font-weight: 600;
+  gap: var(--space-2) var(--space-3);
 }
-
-.nutr-chip:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
+.nutr-chip, .nutr-basis-btn {
+  min-height: var(--row-h);
+  padding-inline: var(--space-1);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
-
-.nutr-chip.active {
-  border-color: var(--pine);
-  background: var(--pine);
-  color: var(--n-on-accent);
+.nutr-chip:hover, .nutr-chip.active, .nutr-basis-btn.active {
+  color: var(--vermilion);
+  border-color: currentColor;
 }
+.nutr-chip.active, .nutr-basis-btn.active { font-weight: 700; }
+.nutr-basis-group { gap: var(--space-2); }
+.nutr-actions, .nutr-meter-row { justify-content: space-between; }
+.nutr-meter-row { border-top: 3px double var(--ink); padding-top: var(--space-3); font-size: var(--text-sm); }
+.nutr-meter-over { color: var(--vermilion); }
 
-.nutr-chip-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-
-.nutr-chip-dot.ok {
-  background: var(--pine);
-}
-
-.nutr-chip-dot.miss {
-  background: var(--warn);
-}
-
-.nutr-chip.active .nutr-chip-dot.ok,
-.nutr-chip.active .nutr-chip-dot.miss {
-  background: var(--peach);
-}
-
-/* 중량 흐름 스트립 */
-.nutr-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--n-sm) var(--n-md);
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  font-size: 13px;
-  color: var(--ink-secondary);
-}
-
-.nutr-flow strong {
-  color: var(--ink);
-}
-
-/* 커버리지 100% 미만 과소 추정 경고 */
+.nutr-card, .nutr-summary-body { container-type: inline-size; }
+.nutr-summary .num { font-variant-numeric: tabular-nums; }
+.nutr-flow, .nutr-limits { color: var(--ink-secondary); font-size: var(--text-sm); }
+.nutr-flow strong { color: var(--ink); }
 .nutr-coverage-alert {
   display: flex;
+  gap: var(--space-2);
   align-items: flex-start;
-  gap: var(--n-sm);
-  padding: 12px var(--n-md);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--danger-line);
-  background: var(--danger-soft);
-  color: var(--clay);
-  font-size: 14px;
+  color: var(--vermilion);
+  font-size: var(--text-sm);
 }
-
-.nutr-coverage-alert svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.nutr-coverage-alert strong {
-  display: block;
-  margin-bottom: 2px;
-}
-
-.nutr-coverage-alert p {
-  font-size: 13px;
-  color: var(--ink-secondary);
-}
-
-/* 요약 KPI 4열 카드 */
-.nutr-kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--n-sm);
-}
-
-@media (min-width: 820px) {
-  .nutr-kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--n-md);
-  }
-}
-
-.nutr-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  min-width: 0;
-}
-
-.nutr-kpi.warn {
-  border-color: var(--danger-line);
-  background: var(--danger-soft);
-}
-
-.nutr-kpi.ok {
-  border-color: var(--line);
-  background: var(--mint);
-}
-
-.nutr-kpi-label {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.nutr-kpi-val {
-  font-size: 18px;
-  font-weight: 750;
-  color: var(--ink);
-}
-
-.nutr-kpi.warn .nutr-kpi-val {
-  color: var(--clay);
-}
-
-.nutr-kpi.ok .nutr-kpi-val {
-  color: var(--pine);
-}
-
-.nutr-kpi-note {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* 영양 성분표 (데스크톱 4열, 모바일 카드형) */
-.nutr-table {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
+.nutr-coverage-alert svg, .nutr-summary-toggle svg { flex: none; }
+.nutr-kpis.figure-strip { padding-block: var(--space-4); gap: var(--space-4); text-align: right; }
+.nutr-kpi .figure-value { font-size: var(--text-xl); line-height: 1.4; }
+.nutr-kpi.warn .figure-value { color: var(--vermilion); }
+.nutr-kpi.ok .figure-value { color: var(--verdigris); }
 .nutr-trow {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
-  gap: var(--n-sm);
+  grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-height: var(--row-h);
   align-items: center;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-  min-width: 0;
+  border-bottom: 1px solid var(--rule-light);
+  padding-block: var(--space-1);
 }
-
-.nutr-trow:last-child {
-  border-bottom: 0;
+.nutr-thead, .nutr-tcell-label {
+  letter-spacing: .06em;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  border-color: var(--ink);
 }
-
-.nutr-trow.nutr-thead {
-  background: var(--surface-subtle);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.nutr-tcell {
-  min-width: 0;
-}
-
-.nutr-tcell.align-r {
-  text-align: right;
-}
-
-.nutr-tcell-label {
-  display: none;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-@media (max-width: 680px) {
-  .nutr-trow.nutr-thead {
-    display: none;
-  }
-  .nutr-trow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding: 10px 12px;
-  }
-  .nutr-trow .nutr-tcell.nutr-tname {
-    grid-column: 1 / -1;
-    font-weight: 700;
-    color: var(--ink);
-    padding-bottom: 2px;
-  }
-  .nutr-tcell.align-r {
-    text-align: left;
-  }
-  .nutr-tcell-label {
-    display: block;
-  }
-}
-
-/* 누락 재료 목록 */
-.nutr-missing-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--n-sm);
-  padding: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--warn-line);
-  background: var(--peach);
-}
-
-.nutr-missing-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.nutr-missing-item {
+.nutr-tcell-label { display: none; }
+.nutr-tcell.align-r { text-align: right; }
+.nutr-tname { font-weight: 650; }
+.nutr-missing-box { color: var(--vermilion); }
+.nutr-missing-item, .nutr-summary-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--n-sm);
   flex-wrap: wrap;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--warn-line);
-  background: var(--surface);
-  font-size: 13px;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--rule-light);
 }
-
-.nutr-missing-item .btn {
-  min-height: 44px;
-}
-
-/* 포함 재료 출처·기준 목록 */
-.nutr-ing-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--n-sm);
-}
-
-@media (min-width: 720px) {
-  .nutr-ing-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.nutr-ing-item {
+.nutr-limits { border-top: 1px solid var(--rule); padding-top: var(--space-3); }
+.nutr-limits-head, .nutr-summary-toggle-left {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--n-sm);
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  font-size: 13px;
-  min-width: 0;
-}
-
-.nutr-ing-item.is-missing {
-  border-color: var(--warn-line);
-  background: var(--peach);
-}
-
-/* 한계 및 안내 문구 (항상 표시) */
-.nutr-limits {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
-  font-size: 13px;
-  color: var(--ink-secondary);
-}
-
-.nutr-limits-head {
-  display: inline-flex;
+  gap: var(--space-2);
   align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.nutr-limits ul {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-/* 재료 영양값 입력 탭 */
-.nutr-editor-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--n-sm);
-}
-
-@media (min-width: 560px) {
-  .nutr-editor-grid.cols-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .nutr-editor-grid.cols-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.nutr-basis-group {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--n-sm);
-}
-
-.nutr-basis-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink-secondary);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.nutr-basis-btn.active {
-  border-color: var(--pine);
-  background: var(--mint);
-  color: var(--pine);
-}
-
-.nutr-meter-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--n-sm) var(--n-md);
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  font-size: 13px;
-  color: var(--ink-secondary);
-}
-
-.nutr-meter-over {
-  color: var(--clay);
   font-weight: 700;
 }
+.nutr-limits ul { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+.nutr-limits li + li { margin-top: var(--space-1); }
+.nutr .mg-filter { flex: 1 1 50%; position: relative; }
+.nutr .mg-filter input[type="search"] { padding-left: var(--space-5); }
+.nutr .mg-filter svg { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+.nutr-summary-toggle { width: 100%; text-align: left; border: 0; }
+.nutr-summary-toggle:hover { color: var(--vermilion); }
+.nutr-summary-body { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-3); }
+.nutr-summary-feed { align-items: flex-end; }
+.nutr-summary-feed label { flex: 1 1 50%; }
 
-.nutr-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--n-sm);
-}
-
-.nutr-actions .btn {
-  min-height: 44px;
-}
-
-.nutr-error {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--danger-line);
-  background: var(--danger-soft);
-  color: var(--clay);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.nutr-empty {
-  padding: var(--n-md);
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--line-strong);
-  background: var(--paper);
-  color: var(--muted);
-  font-size: 14px;
-  text-align: center;
+@container (max-width: 760px) {
+  .nutr-controls, .nutr-kpis.figure-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nutr-kpi .figure-value { font-size: var(--text-lg); }
+  .nutr-thead { display: none; }
+  .nutr-trow:not(.nutr-thead) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .nutr-tname { grid-column: 1 / -1; font-size: var(--text-base); }
+  .nutr-tcell-label { display: block; }
 }
 
-.nutr .mg-filter {
-  flex: 1 1 160px;
-  min-width: 120px;
-  position: relative;
-}
-.nutr .mg-filter input[type="search"] {
-  padding-left: 40px;
-}
-.nutr .mg-filter svg {
-  position: absolute;
-  top: 50%;
-  left: 13px;
-  transform: translateY(-50%);
-  color: var(--muted);
-  pointer-events: none;
+@container (max-width: 480px) {
+  .nutr-controls { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* 수업 진행(Consult) 하단 접이식 예약 영양 요약 */
-.nutr-summary-card {
-  padding: 0;
-  overflow: hidden;
+@media (max-width: 900px) {
+  .nutr-chip, .nutr-basis-btn, .nutr-summary-toggle { min-height: calc(var(--row-h) + var(--space-2)); }
+  .nutr-chip { min-width: calc(var(--row-h) + var(--space-2)); }
 }
-
-.nutr-summary-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--n-sm);
-  min-height: 52px;
-  padding: 12px var(--n-md);
-  background: var(--surface);
-  color: var(--ink);
-  text-align: left;
-}
-
-.nutr-summary-toggle:hover {
-  background: var(--surface-subtle);
-}
-
-.nutr-summary-toggle-left {
-  display: flex;
-  align-items: center;
-  gap: var(--n-sm);
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.nutr-summary-toggle-left svg {
-  color: var(--pine);
-}
-
-.nutr-summary-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--n-md);
-  padding: 0 var(--n-md) var(--n-md);
-  border-top: 1px solid var(--line);
-  padding-top: var(--n-md);
-}
-
-.nutr-summary-feed {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--n-sm);
-  flex-wrap: wrap;
-}
-
-.nutr-summary-feed label {
-  flex: 1 1 180px;
-}
-
-.nutr-summary-feed .btn {
-  min-height: 44px;
+@media (max-width: 560px) {
+  .nutr-editor-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nutr-editor-grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .nutr-actions > .btn { flex: 1 1 auto; }
 }

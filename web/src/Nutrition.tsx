@@ -89,26 +89,26 @@ function NutritionReportView({
         </div>
       )}
 
-      <div className="nutr-kpis">
+      <div className="figure-strip nutr-kpis">
         <div className="nutr-kpi">
-          <span className="nutr-kpi-label">건물 기준 조단백 (DM)</span>
-          <span className="nutr-kpi-val num">{formatPercent(report.proteinDmPercent)}</span>
-          <span className="nutr-kpi-note">투입 건물 중량 기준</span>
+          <span className="figure-label">건물 기준 조단백 (DM)</span>
+          <span className="figure-value num">{formatPercent(report.proteinDmPercent)}</span>
+          <span className="figure-note">투입 건물 중량 기준</span>
         </div>
         <div className="nutr-kpi">
-          <span className="nutr-kpi-label">건물 기준 조지방 (DM)</span>
-          <span className="nutr-kpi-val num">{formatPercent(report.fatDmPercent)}</span>
-          <span className="nutr-kpi-note">투입 건물 중량 기준</span>
+          <span className="figure-label">건물 기준 조지방 (DM)</span>
+          <span className="figure-value num">{formatPercent(report.fatDmPercent)}</span>
+          <span className="figure-note">투입 건물 중량 기준</span>
         </div>
         <div className="nutr-kpi">
-          <span className="nutr-kpi-label">칼슘 : 인 비율</span>
-          <span className="nutr-kpi-val num">{formatCaPRatio(report.calciumPhosphorusRatio)}</span>
-          <span className="nutr-kpi-note">Ca mg ÷ P mg</span>
+          <span className="figure-label">칼슘 : 인 비율</span>
+          <span className="figure-value num">{formatCaPRatio(report.calciumPhosphorusRatio)}</span>
+          <span className="figure-note">Ca mg ÷ P mg</span>
         </div>
         <div className={`nutr-kpi ${isPartial ? 'warn' : 'ok'}`}>
-          <span className="nutr-kpi-label">영양 커버리지</span>
-          <span className="nutr-kpi-val num">{formatPercent(report.coveragePercent)}</span>
-          <span className="nutr-kpi-note">
+          <span className="figure-label">영양 커버리지</span>
+          <span className="figure-value num">{formatPercent(report.coveragePercent)}</span>
+          <span className="figure-note">
             {isPartial ? `누락 ${report.missingIngredients.length}종` : '모든 재료 등록됨'}
           </span>
         </div>
@@ -642,7 +642,7 @@ export default function Nutrition(props: Props) {
   return (
     <div className="nutr">
       {canManage && (
-        <div className="nutr-tabs" role="tablist" aria-label="영양 분석 탭">
+        <div className="segments nutr-tabs" role="tablist" aria-label="영양 분석 탭">
           <button
             type="button"
             role="tab"
@@ -719,7 +719,7 @@ export default function Nutrition(props: Props) {
                   </select>
                 </label>
 
-                <div className="stack" style={{ gap: '4px' }}>
+                <div className="stack" style={{ gap: 'var(--space-1)' }}>
                   <label className="field">
                     배수
                     <input
@@ -744,7 +744,7 @@ export default function Nutrition(props: Props) {
                   </div>
                 </div>
 
-                <div className="stack" style={{ gap: '4px' }}>
+                <div className="stack" style={{ gap: 'var(--space-1)' }}>
                   <label className="field">
                     급여량 g (선택)
                     <input

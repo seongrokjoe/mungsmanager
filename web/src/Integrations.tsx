@@ -177,7 +177,7 @@ export default function Integrations(props: IntegrationsProps) {
             <Icon size={18} />
             {title}
           </h2>
-          <div className="row" style={{ gap: 'var(--g-xs)' }}>
+          <div className="row" style={{ gap: 'var(--space-2)' }}>
             {typeof extraPending === 'number' && extraPending > 0 && (
               <span className="intg-badge pending num">전달 대기 {extraPending}건</span>
             )}
@@ -351,7 +351,7 @@ export default function Integrations(props: IntegrationsProps) {
                   <div>
                     <div className="intg-order-top">
                       <span className="intg-order-id num">{order.id}</span>
-                      <div className="row wrap" style={{ gap: 'var(--g-xs)' }}>
+                      <div className="row wrap" style={{ gap: 'var(--space-2)' }}>
                         {isPending && <span className="intg-badge pending">전달 대기</span>}
                         <span className={`intg-badge ${tone}`}>{order.status}</span>
                       </div>
