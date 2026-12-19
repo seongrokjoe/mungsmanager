@@ -47,15 +47,18 @@ internal sealed class WorkshopWorker : BackgroundService
     private readonly bool tasksEnabled;
     private readonly IntegrationSync? integrations;
     private (DateOnly Day, int Revision)? lastScan;
+    private readonly NotificationStore notifications;
+    private (long Minute, int Revision, NotificationSettings Settings)? lastNoticeScan;
     private DateTimeOffset heartbeat;
     private int generation;
     internal int? ActiveGeneration { get { lock (gate) return journal.State.Paused ? null : generation; } }
 
     public WorkshopWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<WorkshopWorker> logger,
-        IConfiguration config, IWebHostEnvironment host, IntegrationSync integrations)
+        IConfiguration config, IWebHostEnvironment host, IntegrationSync integrations, NotificationStore notifications)
     {
         this.scopes = scopes;
         this.clock = clock;
+        this.notifications = notifications;
         this.logger = logger;
         heartbeat = clock.GetUtcNow();
         var directory = Path.GetFullPath(config["MUNGS_DATA_DIR"] ?? "data", host.ContentRootPath);
@@ -135,6 +138,30 @@ internal sealed class WorkshopWorker : BackgroundService
         }
         if (time >= briefing) await Run(day, false, cycle, stop);
         if (time >= prep) await Run(day, true, cycle, stop);
+        await Notify(now, cycle, stop);
+    }
+
+    private async Task Notify(DateTimeOffset now, int cycle, CancellationToken stop)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkshopDb>();
+        var minute = now.ToUnixTimeSeconds() / 60;
+        var settings = notifications.Settings;
+        if (lastNoticeScan == (minute, await db.WorkshopRevisions.MaxAsync(r => r.Revision, stop), settings)) return;
+        var (revision, workshop) = await scope.ServiceProvider.GetRequiredService<Store>().Read(stop);
+        List<Notice> added;
+        await taskWrite.WaitAsync(stop);
+        try
+        {
+            if (ActiveGeneration != cycle) return;
+            added = notifications.Generate(workshop);
+            lastNoticeScan = (minute, revision, settings);
+        }
+        finally { taskWrite.Release(); }
+
+        // 네트워크를 기다리는 동안에도 긴급 정지가 가능해야 한다.
+        foreach (var notice in added)
+            await notifications.Deliver(notice.Roles, notice.Message, () => ActiveGeneration == cycle, stop);
     }
 
     private async Task CreateTasks(DateOnly day, int cycle, CancellationToken stop)
