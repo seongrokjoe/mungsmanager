@@ -4,10 +4,40 @@
   var M = window.MUNGS
   var D = M.data
 
+  // 현재 앱(web/src/main.tsx navigation)과 동일한 1단계 메뉴(19개) — 서브 메뉴 없음
+  // 수업 진행(#consult)은 마스트헤드 우측 주홍 진입점으로 별도 유지
+  var FLAT_NAV = [
+    { id: 'home', label: '홈', ready: true },
+    { id: 'calendar', label: '캘린더', ready: true },
+    { id: 'bookings', label: '예약 관리', ready: false },
+    { id: 'prep', label: '수업 준비', ready: false },
+    { id: 'shopping', label: '장보기', ready: true },
+    { id: 'stock', label: '재고 관리', ready: true },
+    { id: 'tasks', label: '업무', ready: false },
+    { id: 'recipes', label: '레시피 관리', ready: true },
+    { id: 'dogs', label: '고객·강아지', ready: false },
+    { id: 'production', label: '생산 관리', ready: true },
+    { id: 'orders', label: '주문 관리', ready: false },
+    { id: 'reports', label: '월간 리포트', ready: false, ownerOnly: true },
+    { id: 'assistant', label: '업무 비서', ready: false },
+    { id: 'audit', label: '변경 이력', ready: false, ownerOnly: true },
+    { id: 'install', label: '홈 화면에 추가하기', ready: false },
+    { id: 'catalog', label: '구매처·가격', ready: false, ownerOnly: true },
+    { id: 'nutrition', label: '영양 분석', ready: false },
+    { id: 'settlement', label: '정산', ready: false, ownerOnly: true },
+    { id: 'notifications', label: '알림', ready: false }
+  ]
+  var MOBILE_TABS = [
+    { id: 'home', label: '홈' },
+    { id: 'calendar', label: '캘린더' },
+    { id: 'prep', label: '수업 준비' },
+    { id: 'shopping', label: '장보기' },
+    { id: 'more', label: '더보기' }
+  ]
+
   var state = {
     role: 'owner', // 'owner' | 'staff'
     route: 'home',
-    hoverGroup: null,
     // 재고 화면
     stockFrom: D.today,
     stockTo: M.addDays(D.today, 5),
@@ -18,7 +48,11 @@
     shopTo: M.addDays(D.today, 2),
     checkedShop: {},
     // 캘린더 화면
+    calYear: Number(D.today.slice(0, 4)),
+    calMonth: Number(D.today.slice(5, 7)),
     calDate: D.today,
+    calMobileMode: 'a', // 'a' (달력+그날 목록) | 'b' (주 단위 일정 목록)
+    pendingScrollToday: false,
     // 레시피 화면
     recipeId: D.recipes[0].id,
     addPartCat: 'meat',
@@ -65,21 +99,8 @@
     return raw || 'home'
   }
 
-  function visibleNav() {
-    return M.nav.map(function (g) {
-      var items = g.items.filter(function (it) { return isOwner() || !it.ownerOnly })
-      return { id: g.id, label: g.label, items: items }
-    }).filter(function (g) { return g.items.length > 0 })
-  }
-
-  function groupOfRoute(route) {
-    var groups = visibleNav()
-    for (var i = 0; i < groups.length; i++) {
-      for (var j = 0; j < groups[i].items.length; j++) {
-        if (groups[i].items[j].id === route) return groups[i].id
-      }
-    }
-    return groups[0].id
+  function visibleFlatNav() {
+    return FLAT_NAV.filter(function (it) { return isOwner() || !it.ownerOnly })
   }
 
   var iconPencil = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
@@ -87,7 +108,7 @@
   var iconMic = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="5.5" y="2" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 
   /* --------------------------------------------------------------------------
-     마스트헤드 & 2단 가로 글자 메뉴 렌더링
+     마스트헤드, PC 좌측 1단계 색인, 모바일 하단 5칸 막대 렌더링
      -------------------------------------------------------------------------- */
   function renderChrome() {
     var person = D.people[state.role]
@@ -100,24 +121,23 @@
       b.setAttribute('aria-pressed', b.dataset.role === state.role ? 'true' : 'false')
     })
 
-    var groups = visibleNav()
-    var activeGroupId = state.hoverGroup || groupOfRoute(state.route)
+    var items = visibleFlatNav()
     var unreadCount = D.notifications.filter(function (n) { return !n.read }).length
 
-    var gEl = document.getElementById('navGroups')
-    gEl.innerHTML = groups.map(function (g) {
-      var isAct = g.id === activeGroupId
-      var badge = g.id === 'today' && unreadCount > 0 ? '<span class="nav-count">' + unreadCount + '</span>' : ''
-      return '<button type="button" role="menuitem" class="nav-group-btn' + (isAct ? ' active' : '') + '" data-group="' + g.id + '">' + esc(g.label) + badge + '</button>'
+    var idxEl = document.getElementById('ledgerIndex')
+    idxEl.innerHTML = items.map(function (it) {
+      var act = it.id === state.route
+      var badge = it.id === 'notifications' && unreadCount > 0 ? '<span class="index-badge">' + unreadCount + '</span>' : ''
+      return '<a class="index-link' + (act ? ' active' : '') + (!it.ready ? ' is-out' : '') + '" href="#' + it.id + '"' + (act ? ' aria-current="page"' : '') + '><span>' + esc(it.label) + '</span>' + badge + '</a>'
     }).join('')
 
-    var activeGroup = groups.filter(function (g) { return g.id === activeGroupId })[0] || groups[0]
-    var sEl = document.getElementById('navSubbar')
-    sEl.innerHTML = activeGroup.items.map(function (it) {
-      var act = it.id === state.route
-      var badge = it.id === 'notifications' && unreadCount > 0 ? '<span class="nav-sub-badge">' + unreadCount + '</span>' : ''
-      var off = !it.ready ? '<span class="nav-sub-off">범위 밖</span>' : ''
-      return '<a role="menuitem" class="nav-sub-link' + (act ? ' active' : '') + (it.primary ? ' primary-item' : '') + '" href="#' + it.id + '">' + esc(it.label) + badge + off + '</a>'
+    var primaryTabs = { home: true, calendar: true, prep: true, shopping: true }
+    var tabEl = document.getElementById('mobileTabbar')
+    tabEl.innerHTML = MOBILE_TABS.map(function (tb) {
+      var act = tb.id === 'more'
+        ? (state.route === 'more' || (!primaryTabs[state.route] && state.route !== 'consult'))
+        : (state.route === tb.id)
+      return '<a class="mobile-tab' + (act ? ' active' : '') + '" href="#' + tb.id + '"' + (act ? ' aria-current="page"' : '') + '>' + esc(tb.label) + '</a>'
     }).join('')
   }
 
@@ -248,71 +268,214 @@
   }
 
   /* --------------------------------------------------------------------------
-     화면 2: 캘린더 (#calendar)
+     화면 2: 캘린더 (#calendar) — PC 월 격자(줄바꿈) + 모바일 안 A / 안 B 비교
      -------------------------------------------------------------------------- */
+  function renderBookingRowFull(v) {
+    var bk = v.booking
+    var st = bk.status === 'completed' ? '완료' : bk.status === 'cancelled' ? '취소' : '예정'
+    var stCls = bk.status === 'completed' ? 'done' : bk.status === 'cancelled' ? 'ok' : 'planned'
+    var menuText = v.menus.map(function (m) { return m.recipe.name + ' ' + M.fmt.scale(m.scale) }).join(', ')
+    return '<li>' +
+      '<div class="cal-agenda-head">' +
+      '<div class="cal-agenda-name"><strong class="num">' + bk.time + '</strong> · <strong>' + esc(v.dog.name) + '</strong>(' + esc(v.owner.name) + ')</div>' +
+      '<span class="status-mark ' + stCls + '">' + st + '</span>' +
+      '</div>' +
+      '<div class="cal-agenda-meta">' +
+      '<span>' + esc(menuText) + ' · 담당 ' + esc(bk.staff) + (bk.note ? ' · ' + esc(bk.note) : '') + (isOwner() ? ' · ' + M.fmt.won(bk.price) : '') + '</span>' +
+      (bk.status !== 'cancelled' ? '<button type="button" class="text-link" data-open-consult="' + bk.id + '">수업 진행</button>' : '') +
+      '</div></li>'
+  }
+
   function renderCalendar() {
-    var cal = M.calendar(2026, 12)
+    var cal = M.calendar(state.calYear, state.calMonth)
     var dows = ['일', '월', '화', '수', '목', '금', '토']
     var selectedCell = null
+    var ymLabel = state.calYear + '년 ' + state.calMonth + '월'
+    var ymCode = state.calYear + '.' + (state.calMonth < 10 ? '0' : '') + state.calMonth
 
-    var cellsHtml = dows.map(function (d) { return '<div class="cal-dow">' + d + '</div>' }).join('')
-    cal.weeks.forEach(function (week) {
+    var visibleWeeks = cal.weeks.filter(function (week) {
+      return week.some(function (d) { return d.inMonth })
+    })
+
+    // 1) PC 월간 장부 격자 (이름 줄바꿈 허용, 말줄임 금지)
+    var pcCellsHtml = dows.map(function (d) { return '<div class="cal-dow">' + d + '</div>' }).join('')
+    visibleWeeks.forEach(function (week) {
       week.forEach(function (day) {
         if (day.date === state.calDate) selectedCell = day
         var cls = 'cal-cell' + (!day.inMonth ? ' out' : '') + (day.isToday ? ' today' : '') + (day.date === state.calDate ? ' selected' : '')
         var runs = day.runs.map(function (r) {
           return '<div class="cal-run-bar ' + r.status + '">' + esc(r.name) + '</div>'
         }).join('')
-        var bks = day.bookings.slice(0, 3).map(function (v) {
-          return '<div class="cal-bk-item ' + v.booking.status + '"><b>' + esc(v.dog.name) + '</b> · ' + esc(v.owner.name) + '</div>'
+        var bks = day.bookings.map(function (v) {
+          return '<div class="cal-bk-item ' + v.booking.status + '"><span class="cal-bk-time">' + v.booking.time + '</span><b>' + esc(v.dog.name) + '</b>(' + esc(v.owner.name) + ')</div>'
         }).join('')
-        var more = day.bookings.length > 3 ? '<div class="cal-bk-item muted">외 ' + (day.bookings.length - 3) + '건</div>' : ''
-        var note = day.notes.length ? '<div class="cal-note-line">메모 · ' + esc(day.notes[0].text) + '</div>' : ''
-        cellsHtml += '<button type="button" class="' + cls + '" data-cal-date="' + day.date + '">' +
+        var note = day.notes.length ? '<div class="cal-note-line">메모 · ' + esc(day.notes[0].text) + (day.notes.length > 1 ? ' 외 ' + (day.notes.length - 1) : '') + '</div>' : ''
+        pcCellsHtml += '<button type="button" class="' + cls + '" data-cal-date="' + day.date + '">' +
           '<div class="cal-day-head"><span class="cal-day-num">' + day.day + '</span>' +
           (day.notes.length ? '<span class="cal-note-dot">※' + day.notes.length + '</span>' : '') + '</div>' +
-          runs + bks + more + note + '</button>'
+          runs + bks + note + '</button>'
       })
     })
 
     if (!selectedCell) {
-      selectedCell = { date: state.calDate, bookings: M.bookingsOn(state.calDate), notes: D.dayNotes.filter(function (n) { return n.date === state.calDate }), runs: D.productionRuns.filter(function (r) { return r.startDate <= state.calDate && r.endDate >= state.calDate }) }
+      selectedCell = {
+        date: state.calDate,
+        bookings: M.bookingsOn(state.calDate),
+        notes: D.dayNotes.filter(function (n) { return n.date === state.calDate }),
+        runs: D.productionRuns.filter(function (r) { return r.startDate <= state.calDate && r.endDate >= state.calDate })
+      }
     }
 
-    var selBks = selectedCell.bookings.length ? selectedCell.bookings.map(function (v) {
-      var bk = v.booking
-      var st = bk.status === 'completed' ? '완료' : bk.status === 'cancelled' ? '취소' : '예정'
-      return '<li><div class="entry-main"><div class="entry-title"><span class="num">' + bk.time + '</span> · ' + esc(v.dog.name) + ' <span class="muted">(' + esc(v.owner.name) + ')</span></div>' +
-        '<div class="entry-meta">' + esc(v.menus[0].recipe.name) + ' ' + M.fmt.scale(v.menus[0].scale) + ' · 담당 ' + esc(bk.staff) + (bk.note ? ' · ' + esc(bk.note) : '') + (isOwner() ? ' · ' + M.fmt.won(bk.price) : '') + '</div></div>' +
-        '<div class="entry-right"><span class="status-mark ' + (bk.status === 'completed' ? 'done' : bk.status === 'cancelled' ? 'ok' : 'planned') + '">' + st + '</span></div></li>'
-    }).join('') : '<li class="muted">이 날짜에 등록된 수업이 없습니다.</li>'
-
     var selRuns = selectedCell.runs.map(function (r) {
-      return '<div class="callout' + (r.status === 'planned' ? ' vermilion' : ' verdigris') + '"><strong>' + esc(r.name) + '</strong> (' + M.fmt.md(r.startDate) + '–' + M.fmt.md(r.endDate) + ') · ' + (r.status === 'completed' ? '완료' : '예정') + (r.note ? ' — ' + esc(r.note) : '') + '</div>'
+      return '<div class="callout' + (r.status === 'planned' ? ' vermilion' : ' verdigris') + '"><strong>생산 기간 · ' + esc(r.name) + '</strong> (' + M.fmt.md(r.startDate) + '–' + M.fmt.md(r.endDate) + ') · ' + (r.status === 'completed' ? '완료' : '예정') + (r.note ? ' — ' + esc(r.note) : '') + '</div>'
     }).join('')
+
+    var selBks = selectedCell.bookings.length
+      ? selectedCell.bookings.map(renderBookingRowFull).join('')
+      : '<li class="muted">이 날짜에 등록된 수업이 없습니다.</li>'
 
     var selNotes = selectedCell.notes.length ? selectedCell.notes.map(function (n) {
       var flash = state.flashedKey === 'note:' + n.id ? ' flash-saved' : ''
       return '<li class="' + flash + '"><div class="entry-main">' + esc(n.text) + '</div><div class="entry-right muted" style="font-size:12.5px">' + esc(n.actor) + '</div></li>'
     }).join('') : '<li class="muted">기록된 날짜 메모가 없습니다.</li>'
 
+    // 2) 모바일 안 A: 축약 월 달력(예약 수·메모 점·생산 기간 띠만) + 선택한 날짜 전체 이름 목록
+    var miniCellsHtml = dows.map(function (d) { return '<div class="cal-mini-dow">' + d + '</div>' }).join('')
+    visibleWeeks.forEach(function (week) {
+      week.forEach(function (day) {
+        var cls = 'cal-mini-cell' + (!day.inMonth ? ' out' : '') + (day.isToday ? ' today' : '') + (day.date === state.calDate ? ' selected' : '')
+        var runStrip = day.runs.length ? '<span class="cal-mini-run ' + day.runs[0].status + '" aria-label="생산 기간"></span>' : '<span style="height:3px"></span>'
+        var countText = day.bookings.length > 0
+          ? '<span class="cal-mini-count">' + day.bookings.length + '건</span>'
+          : '<span class="cal-mini-count empty">0건</span>'
+        miniCellsHtml += '<button type="button" class="' + cls + '" data-cal-date="' + day.date + '" aria-label="' + day.date + ' 예약 ' + day.bookings.length + '건' + (day.notes.length ? ' 메모 있음' : '') + (day.runs.length ? ' 생산 기간' : '') + '">' +
+          '<span class="cal-mini-top"><span class="cal-mini-num">' + day.day + '</span>' + (day.notes.length ? '<span class="cal-mini-dot" aria-hidden="true"></span>' : '') + '</span>' +
+          countText + runStrip + '</button>'
+      })
+    })
+
+    var mobilePlanAHtml = '' +
+      '<div class="cal-mini-grid" role="grid" aria-label="' + ymLabel + ' 축약 달력">' + miniCellsHtml + '</div>' +
+      '<div class="cal-mini-legend">' +
+      '<span class="cal-legend-item"><strong>N건</strong> 예약 수</span>' +
+      '<span class="cal-legend-item"><span class="cal-mini-dot"></span> 날짜 메모</span>' +
+      '<span class="cal-legend-item"><span class="cal-legend-bar"></span> 생산 기간</span>' +
+      '</div>' +
+      '<div class="section-block" style="margin-top:16px">' +
+      '<div class="section-head"><h2>' + M.fmt.date(state.calDate) + (state.calDate === D.today ? ' <span class="vermilion" style="font-family:var(--font-sans);font-size:13px">오늘</span>' : '') + '</h2><span class="section-meta">수업 ' + selectedCell.bookings.length + '건</span></div>' +
+      selRuns +
+      '<ul class="cal-agenda-list">' + selBks + '</ul>' +
+      '</div>' +
+      '<div class="section-block">' +
+      '<div class="section-head"><h2>날짜 메모</h2><span class="section-meta">' + selectedCell.notes.length + '건</span></div>' +
+      '<ul class="entry-list">' + selNotes + '</ul>' +
+      '<form class="callout-row" data-add-note="' + state.calDate + '" style="margin-top:12px">' +
+      '<input class="u-input" name="text" required maxlength="120" placeholder="' + M.fmt.md(state.calDate) + ' 메모 추가..." style="flex:1 1 180px">' +
+      '<button type="submit" class="btn primary sm">메모 저장</button></form>' +
+      '</div>'
+
+    // 3) 모바일 안 B: 주 단위 일정 목록 (전체 이름, 빈 날 얇게 1줄, 오늘 자동 스크롤)
+    var weeksHtml = ''
+    var weekIdx = 0
+    cal.weeks.forEach(function (week) {
+      var inDays = week.filter(function (d) { return d.inMonth })
+      if (!inDays.length) return
+      weekIdx += 1
+      var hasToday = inDays.some(function (d) { return d.isToday })
+      var weekBks = inDays.reduce(function (s, d) { return s + d.bookings.length }, 0)
+      var daysHtml = inDays.map(function (day) {
+        var hasContent = day.bookings.length > 0 || day.notes.length > 0 || day.runs.length > 0
+        if (!hasContent) {
+          return '<div class="agenda-day is-empty' + (day.isToday ? ' is-today' : '') + '" id="agenda-day-' + day.date + '">' +
+            '<span class="num">' + M.fmt.md(day.date) + ' (' + day.weekday + ')' + (day.isToday ? ' · 오늘' : '') + '</span>' +
+            '<span>일정 없음</span></div>'
+        }
+        var dayRuns = day.runs.map(function (r) {
+          return '<div class="agenda-run ' + r.status + '"><strong>생산 · ' + esc(r.name) + '</strong> (' + M.fmt.md(r.startDate) + '–' + M.fmt.md(r.endDate) + ' · ' + (r.status === 'completed' ? '완료' : '예정') + ')</div>'
+        }).join('')
+        var dayBks = day.bookings.map(function (v) {
+          var bk = v.booking
+          var st = bk.status === 'completed' ? '완료' : bk.status === 'cancelled' ? '취소' : '예정'
+          var stCls = bk.status === 'completed' ? 'done' : bk.status === 'cancelled' ? 'ok' : 'planned'
+          var menuText = v.menus.map(function (m) { return m.recipe.name + ' ' + M.fmt.scale(m.scale) }).join(', ')
+          return '<div class="agenda-bk">' +
+            '<div class="cal-agenda-head">' +
+            '<div class="cal-agenda-name"><strong class="num">' + bk.time + '</strong> · <strong>' + esc(v.dog.name) + '</strong>(' + esc(v.owner.name) + ')</div>' +
+            '<span class="status-mark ' + stCls + '">' + st + '</span>' +
+            '</div>' +
+            '<div class="cal-agenda-meta">' +
+            '<span>' + esc(menuText) + ' · 담당 ' + esc(bk.staff) + (bk.note ? ' · ' + esc(bk.note) : '') + (isOwner() ? ' · ' + M.fmt.won(bk.price) : '') + '</span>' +
+            (bk.status !== 'cancelled' ? '<button type="button" class="text-link" data-open-consult="' + bk.id + '">진행</button>' : '') +
+            '</div></div>'
+        }).join('')
+        var dayNotes = day.notes.map(function (n) {
+          return '<div class="agenda-note">메모 · ' + esc(n.text) + ' <span class="muted">(' + esc(n.actor) + ')</span></div>'
+        }).join('')
+        var sumParts = []
+        if (day.bookings.length) sumParts.push('수업 ' + day.bookings.length + '건')
+        if (day.runs.length) sumParts.push('생산')
+        if (day.notes.length) sumParts.push('메모 ' + day.notes.length)
+        return '<div class="agenda-day' + (day.isToday ? ' is-today' : '') + '" id="agenda-day-' + day.date + '">' +
+          '<div class="agenda-day-head">' +
+          '<div class="agenda-day-date">' + M.fmt.md(day.date) + ' ' + day.weekday + (day.isToday ? '<span class="agenda-today-tag">오늘</span>' : '') + '</div>' +
+          '<span class="agenda-day-summary">' + sumParts.join(' · ') + '</span>' +
+          '</div>' +
+          dayRuns + dayBks + dayNotes +
+          '</div>'
+      }).join('')
+
+      weeksHtml += '<section class="agenda-week">' +
+        '<div class="agenda-week-head">' +
+        '<span>' + weekIdx + '주차' + (hasToday ? ' <span class="vermilion" style="font-family:var(--font-sans);font-size:12px">· 이번 주</span>' : '') + '</span>' +
+        '<span class="agenda-week-range">' + M.fmt.md(inDays[0].date) + '–' + M.fmt.md(inDays[inDays.length - 1].date) + ' · 수업 ' + weekBks + '건</span>' +
+        '</div>' + daysHtml + '</section>'
+    })
+
+    var mobilePlanBHtml = weeksHtml +
+      '<div class="section-block">' +
+      '<div class="section-head"><h2>' + M.fmt.md(state.calDate) + ' 메모 기록</h2></div>' +
+      '<form class="callout-row" data-add-note="' + state.calDate + '">' +
+      '<input class="u-input" name="text" required maxlength="120" placeholder="' + M.fmt.md(state.calDate) + ' 메모 추가..." style="flex:1 1 180px">' +
+      '<button type="submit" class="btn primary sm">메모 저장</button></form></div>'
+
+    var monthNavHtml = '' +
+      '<div class="cal-month-nav">' +
+      '<div class="cal-month-group">' +
+      '<button type="button" class="btn sm" data-cal-shift="-1" aria-label="이전 달">← 이전</button>' +
+      '<span class="cal-month-title">' + ymLabel + '</span>' +
+      '<button type="button" class="btn sm" data-cal-shift="1" aria-label="다음 달">다음 →</button>' +
+      '</div>' +
+      '<button type="button" class="btn sm" data-cal-today="1">오늘 (' + M.fmt.md(D.today) + ')</button>' +
+      '</div>'
+
     return '' +
       '<div class="headline">' +
-      '<div><span class="headline-kicker">MONTHLY SCHEDULE · 2026.12</span><h1>2026년 12월 일정 장부</h1>' +
-      '<p class="headline-sub">날짜 칸에 강아지·보호자, 생산 기간, 메모를 함께 표시합니다. 날짜를 눌러 상세와 메모를 기록하세요.</p></div>' +
-      '<div class="headline-actions"><button type="button" class="btn" data-cal-date="' + D.today + '">오늘(' + M.fmt.md(D.today) + ')로 이동</button></div>' +
+      '<div><span class="headline-kicker">MONTHLY SCHEDULE · ' + ymCode + '</span><h1>' + ymLabel + ' 일정 장부</h1>' +
+      '<p class="headline-sub">강아지·보호자 전체 이름, 생산 기간, 날짜 메모를 한눈에 확인하고 기록합니다.</p></div>' +
+      '<div class="headline-actions">' + monthNavHtml + '</div>' +
       '</div>' +
-      '<div class="cal-grid" role="grid" aria-label="2026년 12월 캘린더">' + cellsHtml + '</div>' +
+      // PC 전용 월 격자 + 하단 상세
+      '<div class="cal-pc-wrap">' +
+      '<div class="cal-grid" role="grid" aria-label="' + ymLabel + ' 캘린더">' + pcCellsHtml + '</div>' +
       '<div class="broadsheet-2" style="margin-top:28px">' +
       '<div class="col-left"><div class="section-block">' +
       '<div class="section-head"><h2>' + M.fmt.long(state.calDate) + '</h2><span class="section-meta">수업 ' + selectedCell.bookings.length + '건</span></div>' +
-      selRuns + '<ul class="entry-list">' + selBks + '</ul></div></div>' +
+      selRuns + '<ul class="cal-agenda-list">' + selBks + '</ul></div></div>' +
       '<div class="col-right"><div class="section-block">' +
       '<div class="section-head"><h2>날짜 메모</h2><span class="section-meta">' + selectedCell.notes.length + '건</span></div>' +
       '<ul class="entry-list">' + selNotes + '</ul>' +
       '<form class="callout-row" data-add-note="' + state.calDate + '" style="margin-top:12px">' +
       '<input class="u-input" name="text" required maxlength="120" placeholder="' + M.fmt.md(state.calDate) + ' 메모 추가..." style="flex:1 1 200px">' +
-      '<button type="submit" class="btn primary sm">메모 저장</button></form></div></div></div>'
+      '<button type="submit" class="btn primary sm">메모 저장</button></form></div></div></div>' +
+      '</div>' +
+      // 모바일 전용 안 A / 안 B 비교 영역
+      '<div class="cal-mobile-wrap">' +
+      '<div class="cal-mode-bar" role="group" aria-label="모바일 캘린더 보기 방식 비교">' +
+      '<button type="button" class="cal-mode-btn" data-cal-mode="a" aria-pressed="' + (state.calMobileMode === 'a') + '">안 A · 달력 + 그날 목록</button>' +
+      '<button type="button" class="cal-mode-btn" data-cal-mode="b" aria-pressed="' + (state.calMobileMode === 'b') + '">안 B · 주 단위 일정</button>' +
+      '</div>' +
+      (state.calMobileMode === 'a' ? mobilePlanAHtml : mobilePlanBHtml) +
+      '</div>'
   }
 
   /* --------------------------------------------------------------------------
@@ -760,13 +923,34 @@
   }
 
   /* --------------------------------------------------------------------------
+     모바일 더보기 (#more) — 전체 1단계 메뉴 장부 색인
+     -------------------------------------------------------------------------- */
+  function renderMore() {
+    var items = visibleFlatNav()
+    var unreadCount = D.notifications.filter(function (n) { return !n.read }).length
+    var rowsHtml = '<a class="more-index-link is-primary" href="#consult"><span>수업 진행</span><span class="more-index-meta vermilion">바로 열기 →</span></a>' +
+      items.map(function (it) {
+        var meta = ''
+        if (it.id === 'notifications' && unreadCount > 0) meta += '<span class="index-badge">' + unreadCount + '</span>'
+        meta += '<span>' + (it.ready ? '→' : '범위 밖 →') + '</span>'
+        return '<a class="more-index-link' + (!it.ready ? ' is-out' : '') + '" href="#' + it.id + '"><span>' + esc(it.label) + '</span><span class="more-index-meta">' + meta + '</span></a>'
+      }).join('') +
+      '<a class="more-index-link" href="#system"><span>구성 요소 견본</span><span class="more-index-meta">디자인 토큰 →</span></a>'
+
+    return '' +
+      '<div class="headline">' +
+      '<div><span class="headline-kicker">LEDGER INDEX · ALL MENUS</span><h1>전체 메뉴 색인</h1>' +
+      '<p class="headline-sub">' + esc(D.people[state.role].label) + ' (' + esc(D.people[state.role].name) + ') 기준 · 한 단계로 모든 화면에 바로 이동합니다.</p></div>' +
+      '</div>' +
+      '<nav class="more-index-list" aria-label="전체 메뉴 색인">' + rowsHtml + '</nav>'
+  }
+
+  /* --------------------------------------------------------------------------
      시안 범위 밖 화면 안내
      -------------------------------------------------------------------------- */
   function renderOutOfScope(route) {
     var label = route
-    M.nav.forEach(function (g) {
-      g.items.forEach(function (it) { if (it.id === route) label = it.label })
-    })
+    FLAT_NAV.forEach(function (it) { if (it.id === route) label = it.label })
     return '' +
       '<div class="headline">' +
       '<div><span class="headline-kicker">OUT OF CONCEPT SCOPE</span><h1>' + esc(label) + '</h1>' +
@@ -776,9 +960,9 @@
       '<p style="font-size:17px;color:var(--ink);margin-bottom:10px">이 화면은 시안 범위 밖 화면입니다.</p>' +
       '<p style="font-family:var(--font-sans);font-size:14px;margin-bottom:20px">아래 필수 시안 화면으로 이동해 장부(Ledger) 디자인을 비교해 보세요.</p>' +
       '<div class="callout-row" style="justify-content:center">' +
-      '<a class="btn primary" href="#home">오늘</a><a class="btn" href="#calendar">캘린더</a>' +
-      '<a class="btn" href="#stock">재고</a><a class="btn" href="#shopping">장보기</a>' +
-      '<a class="btn" href="#production">생산</a><a class="btn" href="#recipes">레시피</a>' +
+      '<a class="btn primary" href="#home">홈</a><a class="btn" href="#calendar">캘린더</a>' +
+      '<a class="btn" href="#stock">재고 관리</a><a class="btn" href="#shopping">장보기</a>' +
+      '<a class="btn" href="#production">생산 관리</a><a class="btn" href="#recipes">레시피 관리</a>' +
       '<a class="btn danger" href="#consult">수업 진행</a><a class="btn" href="#system">구성 요소</a>' +
       '</div></div>'
   }
@@ -790,10 +974,7 @@
     state.route = parseRoute()
     if (!isOwner()) {
       // 직원이 ownerOnly 라우트에 머물러 있으면 홈으로
-      var blocked = false
-      M.nav.forEach(function (g) {
-        g.items.forEach(function (it) { if (it.id === state.route && it.ownerOnly) blocked = true })
-      })
+      var blocked = FLAT_NAV.some(function (it) { return it.id === state.route && it.ownerOnly })
       if (blocked) {
         location.hash = '#home'
         return
@@ -810,6 +991,7 @@
     else if (state.route === 'production') html = renderProduction()
     else if (state.route === 'recipes') html = renderRecipes()
     else if (state.route === 'consult') html = renderConsult()
+    else if (state.route === 'more') html = renderMore()
     else if (state.route === 'system') html = renderSystem()
     else html = renderOutOfScope(state.route)
 
@@ -818,6 +1000,18 @@
     if (state.editingKey) {
       var inp = app.querySelector('input[data-edit-key]')
       if (inp) { inp.focus(); inp.select() }
+    }
+    if (state.route === 'calendar' && state.calMobileMode === 'b' && state.pendingScrollToday) {
+      state.pendingScrollToday = false
+      requestAnimationFrame(function () {
+        var todayRow = document.getElementById('agenda-day-' + D.today)
+        if (!todayRow) return
+        var strip = document.querySelector('.concept-strip')
+        var offset = (strip ? strip.getBoundingClientRect().height : 40) + 14
+        var rect = todayRow.getBoundingClientRect()
+        var targetY = Math.max(0, Math.round(rect.top + window.scrollY - offset))
+        window.scrollTo(0, targetY)
+      })
     }
   }
 
@@ -872,35 +1066,12 @@
     var btn = e.target.closest('button[data-role]')
     if (!btn) return
     state.role = btn.dataset.role
-    state.hoverGroup = null
     toast(D.people[state.role].label + ' (' + D.people[state.role].name + ') 모드로 전환했습니다.')
     render()
   })
 
-  var navGroupsEl = document.getElementById('navGroups')
-  var navWrapEl = document.querySelector('.nav-wrap')
-  navGroupsEl.addEventListener('mouseover', function (e) {
-    var btn = e.target.closest('button[data-group]')
-    if (btn && btn.dataset.group !== state.hoverGroup) {
-      state.hoverGroup = btn.dataset.group
-      renderChrome()
-    }
-  })
-  navGroupsEl.addEventListener('click', function (e) {
-    var btn = e.target.closest('button[data-group]')
-    if (!btn) return
-    state.hoverGroup = btn.dataset.group
-    renderChrome()
-  })
-  navWrapEl.addEventListener('mouseleave', function () {
-    if (state.hoverGroup !== null) {
-      state.hoverGroup = null
-      renderChrome()
-    }
-  })
-
   document.getElementById('app').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-start-edit],[data-complete-booking],[data-open-consult],[data-read-noti],[data-toggle-task],[data-cal-date],[data-stock-cat],[data-stock-alert],[data-stock-range],[data-shop-range],[data-toggle-shop],[data-copy-shop],[data-select-recipe],[data-toggle-complete],[data-toggle-rec],[data-demo-toast]')
+    var t = e.target.closest('[data-start-edit],[data-complete-booking],[data-open-consult],[data-read-noti],[data-toggle-task],[data-cal-date],[data-cal-mode],[data-cal-shift],[data-cal-today],[data-stock-cat],[data-stock-alert],[data-stock-range],[data-shop-range],[data-toggle-shop],[data-copy-shop],[data-select-recipe],[data-toggle-complete],[data-toggle-rec],[data-demo-toast]')
     if (!t) return
 
     if (t.dataset.startEdit) {
@@ -934,6 +1105,26 @@
       }
     } else if (t.dataset.calDate) {
       state.calDate = t.dataset.calDate
+      state.calYear = Number(state.calDate.slice(0, 4))
+      state.calMonth = Number(state.calDate.slice(5, 7))
+      render()
+    } else if (t.dataset.calMode) {
+      state.calMobileMode = t.dataset.calMode
+      if (state.calMobileMode === 'b') state.pendingScrollToday = true
+      render()
+    } else if (t.dataset.calShift) {
+      var delta = Number(t.dataset.calShift)
+      var m = state.calMonth + delta
+      if (m < 1) { state.calYear -= 1; state.calMonth = 12 }
+      else if (m > 12) { state.calYear += 1; state.calMonth = 1 }
+      else { state.calMonth = m }
+      state.calDate = state.calYear + '-' + (state.calMonth < 10 ? '0' : '') + state.calMonth + '-01'
+      render()
+    } else if (t.dataset.calToday) {
+      state.calDate = D.today
+      state.calYear = Number(D.today.slice(0, 4))
+      state.calMonth = Number(D.today.slice(5, 7))
+      if (state.calMobileMode === 'b') state.pendingScrollToday = true
       render()
     } else if (t.dataset.stockCat) {
       state.stockCat = t.dataset.stockCat
@@ -1083,8 +1274,8 @@
   })
 
   window.addEventListener('hashchange', function () {
-    state.hoverGroup = null
     state.editingKey = null
+    if (parseRoute() === 'calendar' && state.calMobileMode === 'b') state.pendingScrollToday = true
     render()
   })
 

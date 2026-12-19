@@ -41,14 +41,18 @@
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
       </a>
     </div>
-    <nav class="nav-wrap" aria-label="주 메뉴">
-      <div class="nav-groups" id="navGroups" role="menubar"></div>
-      <div class="nav-subbar" id="navSubbar" role="menu" aria-label="하위 메뉴"></div>
-    </nav>
   </div>
 </header>
 
-<main class="page" id="app" tabindex="-1"></main>
+<div class="ledger-shell">
+  <aside class="ledger-index" aria-label="주 메뉴">
+    <div class="index-kicker">장부 색인 · MENU</div>
+    <nav class="index-list" id="ledgerIndex"></nav>
+  </aside>
+  <main class="page" id="app" tabindex="-1"></main>
+</div>
+
+<nav class="mobile-tabbar" id="mobileTabbar" aria-label="하단 주요 메뉴"></nav>
 
 <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
