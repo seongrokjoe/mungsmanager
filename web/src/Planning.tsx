@@ -10,7 +10,7 @@ import PurchaseQueue from './PurchaseQueue'
 export function Planning(props: Props) {
   return <div className="stack planning">
     <Period {...props} today={props.state.today} />
-    <div className="print-heading">Mungs · {props.page === 'prep' ? '수업 준비표' : '장보기 목록'} · {props.from} – {props.to}</div>
+    <div className="print-heading">Mungs · {props.page === 'prep' ? '재료 준비표' : '장보기 목록'} · {props.from} – {props.to}</div>
     {props.page === 'prep' ? <Prep {...props} /> : <Shopping {...props} />}
   </div>
 }

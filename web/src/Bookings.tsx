@@ -85,7 +85,7 @@ export function Dashboard(props: ScheduleProps) {
       </section>
 
       {/* 요약 수치 띠 (세로 괘선 분할) */}
-      <div className="ledger-figure-strip" role="region" aria-label="오늘 요약">
+      <div className="ledger-figure-strip" role="region" aria-label="오늘 요약" style={{ gridTemplateColumns: `repeat(${plannedProductionCount > 0 ? 3 : 2}, minmax(0, 1fr))` }}>
         <button type="button" className="ledger-figure-cell" onClick={() => go('bookings')}>
           <span className="ledger-figure-label">수업 예정</span>
           <span className="ledger-figure-value tabular">
@@ -93,13 +93,15 @@ export function Dashboard(props: ScheduleProps) {
           </span>
           <span className="ledger-figure-note">전체 {bookings.length}건 중</span>
         </button>
-        <button type="button" className="ledger-figure-cell" onClick={() => go('production')}>
-          <span className="ledger-figure-label">생산 예정</span>
-          <span className="ledger-figure-value tabular">
-            <b>{plannedProductionCount}</b>건
-          </span>
-          <span className="ledger-figure-note">오늘 포함 일정</span>
-        </button>
+        {plannedProductionCount > 0 && (
+          <button type="button" className="ledger-figure-cell" onClick={() => go('production')}>
+            <span className="ledger-figure-label">생산 예정</span>
+            <span className="ledger-figure-value tabular">
+              <b>{plannedProductionCount}</b>건
+            </span>
+            <span className="ledger-figure-note">오늘 포함 일정</span>
+          </button>
+        )}
         <button
           type="button"
           className={'ledger-figure-cell' + (shortage.length > 0 ? ' is-alert' : '')}
@@ -362,10 +364,12 @@ function Calendar({ state: { workshop: w, today }, from, setRange }: Props) {
       </div>
 
       <div className="cal-legend">
-        <span className="cal-legend-item">
-          <i className="cal-swatch prod" />
-          생산 기간(주홍 줄)
-        </span>
+        {days.some((day) => runsOnDay(w, day).length > 0 || w.batches.some((b) => b.date === day && b.status !== 'cancelled')) && (
+          <span className="cal-legend-item">
+            <i className="cal-swatch prod" />
+            생산 기간(주홍 줄)
+          </span>
+        )}
         <span className="cal-legend-item">
           <i className="cal-swatch note" />
           날짜 메모
