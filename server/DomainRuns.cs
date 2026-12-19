@@ -115,6 +115,15 @@ public static partial class Domain
         var kitchen = new Kitchen(w);
         var sheet = string.IsNullOrEmpty(items) && run?.Completion != null ? run.Completion :
             kitchen.WeighRun(runId ?? "", selected);
+        var needs = RunNeeds(w, today, runId, start, sheet);
+        var cost = staff ? 0 : sheet.Cost;
+        var amount = staff ? 0 : Purchasing.Plan(InitializeCatalog(w), [], needs.Select(n =>
+            new Need(n.IngredientId, 0, n.Required, n.Required, n.Shortage, 0, 0)).ToList(), cost).Amount;
+        return RunPreview(selected, sheet, needs, cost, amount);
+    }
+
+    private static List<RunNeed> RunNeeds(Workshop w, DateOnly today, string? runId, DateOnly start, Sheet sheet)
+    {
         var reservations = new Dictionary<string, decimal>();
         if (start > today)
         {
@@ -122,16 +131,17 @@ public static partial class Domain
             reservations = Calculate(others, DayKey(today), DayKey(start.AddDays(-1))).Needs.ToDictionary(n => n.IngredientId, n => n.Required);
         }
         var ingredients = w.Ingredients.ToDictionary(i => i.Id);
-        var needs = sheet.RawParts.Select(part =>
+        return sheet.RawParts.Select(part =>
         {
             var i = ingredients[part.IngredientId];
             var before = reservations.GetValueOrDefault(i.Id);
             var shortage = Math.Max(0, part.Grams + before + i.Safety - i.Stock - i.Incoming);
             return new RunNeed(i.Id, i.Category, part.Grams, i.Stock, i.Incoming, before, shortage);
         }).ToList();
-        var cost = staff ? 0 : sheet.Cost;
-        var amount = staff ? 0 : Purchasing.Plan(InitializeCatalog(w), [], needs.Select(n =>
-            new Need(n.IngredientId, 0, n.Required, n.Required, n.Shortage, 0, 0)).ToList(), cost).Amount;
+    }
+
+    private static object RunPreview(List<RunItem> selected, Sheet sheet, List<RunNeed> needs, decimal cost, decimal amount)
+    {
         return new
         {
             items = selected.Select(i =>

@@ -25,6 +25,7 @@ public sealed partial class WorkshopApiTests : IDisposable
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.ConfigureServices(services => services.AddSingleton<IPushSender, MockPush>());
             if (legacy)
             {
                 builder.ConfigureServices(services => services.AddSingleton<Func<DateOnly, Workshop>>(LegacySeed.Create));
@@ -37,6 +38,7 @@ public sealed partial class WorkshopApiTests : IDisposable
                 {
                     ["MUNGS_DATA_DIR"] = path,
                     ["ConnectionStrings:Postgres"] = "",
+                    ["MUNGS_PUSH_SUBJECT"] = "",
                     ["Automation:BriefingTime"] = "06:30",
                     ["Automation:PrepTime"] = "06:31",
                     ["Automation:PollSeconds"] = "1",
@@ -63,6 +65,8 @@ public sealed partial class WorkshopApiTests : IDisposable
         foreach (var file in directory.GetFiles("automation.json*")) file.Delete();
         var recordings = new DirectoryInfo(Path.Combine(directory.FullName, "recordings"));
         if (recordings.Exists) recordings.Delete(recursive: true);
+        var notifications = new DirectoryInfo(Path.Combine(directory.FullName, "notifications"));
+        if (notifications.Exists) notifications.Delete(recursive: true);
         directory.Delete();
     }
 

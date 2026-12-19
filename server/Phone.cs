@@ -19,6 +19,31 @@ public static class Phone
             || (b[0]==100 && b[1] is >=64 and <128);
     }
 
+    // 프록시가 전달한 IP 헤더로는 기기 연결을 생략할 수 없다.
+    public static void UseTailnet(WebApplication app)
+    {
+        var host = app.Configuration["MUNGS_TAILNET_HOST"]?.Trim().TrimEnd('.');
+        if (string.IsNullOrEmpty(host) || Uri.CheckHostName(host) != UriHostNameType.Dns) return;
+        app.Use(async (ctx, next) =>
+        {
+            if (string.Equals(ctx.Request.Host.Host, host, StringComparison.OrdinalIgnoreCase))
+            {
+                if (ctx.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip)
+                    || ctx.Request.Host.Port is not (null or 443) || ctx.Request.Path.StartsWithSegments("/phone"))
+                {
+                    ctx.Response.StatusCode = 403;
+                    return;
+                }
+                ctx.Request.Scheme = "https";
+                ctx.Request.Host = new HostString(host);
+                ctx.Items[Tailnet] = true;
+            }
+            await next();
+        });
+    }
+
+    private static readonly object Tailnet = new();
+
     public static void Setup(WebApplication app)
     {
         var ips = (app.Configuration["MUNGS_PHONE_IPS"] ?? "").Split(',',StringSplitOptions.RemoveEmptyEntries)
@@ -32,7 +57,7 @@ public static class Phone
 
         app.Use(async (ctx, next) =>
         {
-            if (!Local(ctx))
+            if (!Local(ctx) && !ctx.Items.ContainsKey(Tailnet))
             {
                 var remote = ctx.Connection.RemoteIpAddress;
                 var host = ctx.Request.Host.Host;
