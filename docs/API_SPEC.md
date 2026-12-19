@@ -531,3 +531,50 @@ LOT·소비기한 메뉴, 완제품 LOT 목록, 생산 완료 시 소비기한 �
 - `purchases`는 기간 안에 확정한 영수증 실지출이다. 영수증 미리보기·확정에 선택 필드 `shippingFee`(원 정수, 0~1천만, 기본 0)를 추가하고 품목 합계와 더한다. 기존 영수증은 품목 합계만 집계하고, 구매 계획의 예상 배송비는 넣지 않는다. 현금 흐름 참고용이며 이익 계산에는 넣지 않는다.
 - `grossProfit = revenue − materialCost`다. `margin`은 소수 둘째 자리 퍼센트이고 매출이 0이면 0이다.
 - 인건비, 포장비, 수수료, 배송비 수입은 미반영이며 `limitations`에 항상 적는다.
+
+## 알림과 휴대폰 HTTPS 접속 (계약 v13, 2026-12-19)
+
+요구 10번 중 AI 없이 동작하는 알림을 먼저 만든다. 앱 안 알림함과 웹 푸시를 함께 쓴다. 휴대폰 웹 푸시는 HTTPS에서만 동작하므로 Tailscale HTTPS(사용자 기기만 접속 가능한 사설망)로 접속하는 경로를 함께 지원한다. 외부 공개(Funnel 등)는 하지 않는다.
+
+### 알림 규칙
+
+알림은 공방 스냅샷이 아니라 데이터 폴더의 별도 파일에 저장하며 `revision`을 올리지 않는다. 기존 자동 업무 주기에서 한국 시각을 검사한다. 긴급 정지 중에는 생성·발송하지 않는다. 같은 규칙·날짜·대상은 한 번만 만든다. 서버가 예정 시각에 꺼져 있었으면 시작 후 당일 마감 전까지 한 번 보낸다(수업 확인은 23:59, 아침 알림은 12:00 마감).
+
+| 규칙(kind) | 기본 시각 | 조건과 내용 | 기본 수신 |
+|---|---|---|---|
+| `classCheck` | 22:00 | 오늘 예약 중 `planned`가 남아 있으면 "오늘 수업 완료 확인 · 미완료 N건"을 보낸다. 본문에는 시각·강아지 이름을 최대 5건 넣는다. 수업이 없거나 모두 완료·취소면 보내지 않는다. 화면은 `bookings`다. | owner |
+| `stockForecast` | 08:00 | 오늘부터 `days`일 뒤까지(기본 5) v11 기준으로 부족·부족 예상 재료가 있으면 "재고 부족 예상 · 부족 N종, 부족 예상 M종"을 보낸다. 재료 이름은 최대 5개다. 화면은 `stock`이다. 예약·생산·재고 변경 뒤 같은 날 새로 부족해진 재료가 생기면 10분 묶음으로 "재고 부족 추가 · 재료명" 알림을 보낸다. | owner, staff |
+| `productionPrep` | 08:00 | 예정 생산 기간 시작이 `daysBefore`일 뒤(기본 3)이면 v11 preview 기준 부족 재료를 알린다. 부족이 없으면 "생산 준비 확인 · 재료 충분"을 보낸다. 화면은 `production`, 관련 ID는 생산 기간 ID다. | owner |
+
+- 알림은 `{id, kind, title, body, screen, relatedId, createdAt, read}`이며 역할별로 읽음 여부를 기록한다. 60일이 지나면 정리한다.
+- 직원에게 보내는 본문에는 금액을 넣지 않는다.
+
+### API
+
+| 경로 | 처리 |
+|---|---|
+| GET /api/notifications?limit=50 | 현재 역할이 받은 알림을 최신 순으로 `{items, unread}` 형태로 반환한다. |
+| POST /api/notifications/read | `{ids}` 또는 `{all: true}`를 받아 현재 역할 기준으로 읽음 처리한다. JSON 형식과 Origin 검사를 따르고 `revision`은 필요 없다. |
+| GET /api/notifications/settings, POST 같은 경로 | 대표·관리자 전용이며 직원은 403이다. 형식은 `{classCheck: {enabled, time, roles}, stockForecast: {enabled, time, days, roles}, productionPrep: {enabled, time, daysBefore, roles}}`다. `time`은 HH:mm, `days`는 1~14, `daysBefore`는 1~14, `roles`는 owner/staff/admin 중 1개 이상이다. |
+| GET /api/push/key | VAPID 공개 키 `{publicKey}`를 반환한다. 키 쌍은 첫 실행 때 데이터 폴더에 만들고 커밋하지 않는다. |
+| POST /api/push/subscribe | `{subscription: {endpoint, keys: {p256dh, auth}}, device}`를 받아 현재 역할로 등록한다. `endpoint`는 https URL만 허용하며, 같은 endpoint를 다시 보내면 갱신한다. `device`는 1~40자다. |
+| POST /api/push/unsubscribe | `{endpoint}`를 받아 등록을 해제한다. |
+| POST /api/push/test | 현재 역할의 등록 기기로 시험 알림을 보낸다. 결과는 `{sent, failed}`다. |
+
+- 푸시 내용은 `{id, title, body, screen, relatedId}`다. RFC 8291(aes128gcm)로 암호화하고 VAPID로 서명하며 TTL은 12시간이다.
+- 푸시 서비스가 404나 410을 반환하면 그 구독을 지운다.
+- VAPID `sub`는 `MUNGS_PUSH_SUBJECT`를 쓰고, 없으면 `mailto:mungs@localhost`를 쓴다. 사용자 개인 이메일은 쓰지 않는다.
+- 발송은 `IPushSender`로 감싼다. 테스트는 모의 발송기를 쓴다. 실제 발송은 브라우저 푸시 서비스(FCM, Apple 등)로의 HTTPS 호출뿐이다.
+
+### Tailscale HTTPS 접속
+
+- `MUNGS_TAILNET_HOST`(예: `desktop-xxx.tailxxxx.ts.net`)를 설정하면, 원격 주소가 루프백이고 Host가 이 값과 같은 요청을 `tailscale serve`가 전달한 사설망 요청으로 본다.
+  - 이 요청은 QR 기기 연결 없이 허용하되 로그인 PIN은 그대로 요구한다. `/phone`은 계속 PC에서만 열린다.
+  - 이 요청의 Origin 검사는 `https://{host}`를 같은 출처로 인정한다.
+  - Funnel(외부 공개)은 쓰지 않는다.
+- `scripts/serve.mjs`는 `tailscale status --json`의 Self.DNSName을 `MUNGS_TAILNET_HOST`로 넘긴다. `tailscale serve` 설정이 있으면 시작 안내에 휴대폰 HTTPS 주소를 출력한다.
+- 화면 쪽 작업은 다음과 같다.
+  - 헤더 알림 종과 읽지 않은 개수, 알림함, 규칙 설정을 둔다.
+  - '이 기기에서 알림 받기'로 권한 요청과 구독을 하고, 시험 알림을 보낼 수 있게 한다.
+  - 서비스 워커는 push와 notificationclick을 처리하고, 클릭하면 `/?screen=` 주소를 연다.
+  - 아이폰은 iOS 16.4 이상에서 홈 화면에 추가한 앱으로만 받을 수 있다는 안내를 둔다.

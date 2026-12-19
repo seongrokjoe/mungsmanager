@@ -82,3 +82,12 @@ export interface Settlement {
   purchases: { receipts: number; receiptTotal: number }
   revenue: number; materialCost: number; grossProfit: number; margin: number; limitations: string[]
 }
+// 계약 v13 (docs/API_SPEC.md '알림과 휴대폰 HTTPS 접속')
+export type NotificationKind = 'classCheck' | 'stockForecast' | 'productionPrep' | 'test'
+export interface AppNotification { id: string; kind: NotificationKind; title: string; body: string; screen: string; relatedId?: string | null; createdAt: string; read: boolean }
+export interface NotificationRule { enabled: boolean; time: string; roles: Session['role'][] }
+export interface NotificationSettings {
+  classCheck: NotificationRule
+  stockForecast: NotificationRule & { days: number }
+  productionPrep: NotificationRule & { daysBefore: number }
+}
