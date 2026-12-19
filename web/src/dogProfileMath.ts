@@ -301,6 +301,95 @@ export function validateOwnerSplit(
   return { ok: true, reason: null, remainingCount }
 }
 
+export function contactDigits(contact: string | null | undefined): string {
+  return (contact ?? '').replace(/\D/g, '')
+}
+
+export interface DuplicateOwnerContactCheck {
+  hasSameName: boolean
+  needsContact: boolean
+  isDuplicateContact: boolean
+  ok: boolean
+  message: string | null
+}
+
+/**
+ * 계약 v12 동명이인 보호자 연락처 구분 규칙:
+ * 같은 이름의 다른 보호자가 있으면 연락처가 비어 있지 않아야 하고,
+ * 같은 이름의 모든 다른 보호자 연락처와 숫자만 비교해 달라야 한다.
+ */
+export function checkDuplicateOwnerContact(
+  name: string,
+  contact: string | null | undefined,
+  allOwners: readonly Pick<Owner, 'id' | 'name' | 'contact'>[],
+  options?: { excludeOwnerId?: string; mode?: 'split' | 'edit' },
+): DuplicateOwnerContactCheck {
+  const trimmedName = name.trim()
+  const mode = options?.mode ?? 'edit'
+  if (!trimmedName) {
+    return {
+      hasSameName: false,
+      needsContact: false,
+      isDuplicateContact: false,
+      ok: true,
+      message: null,
+    }
+  }
+
+  const excludeId = options?.excludeOwnerId ?? ''
+  const sameNameOthers = allOwners.filter(
+    (o) => o.id !== excludeId && o.name.trim() === trimmedName,
+  )
+  if (sameNameOthers.length === 0) {
+    return {
+      hasSameName: false,
+      needsContact: false,
+      isDuplicateContact: false,
+      ok: true,
+      message: null,
+    }
+  }
+
+  const trimmedContact = (contact ?? '').trim()
+  const digits = contactDigits(trimmedContact)
+  const guideMsg =
+    mode === 'split'
+      ? '같은 이름으로 나누려면 구분할 연락처를 입력해 주세요.'
+      : '같은 이름의 보호자가 있어요. 구분할 연락처를 입력해 주세요.'
+
+  if (!trimmedContact || !digits) {
+    return {
+      hasSameName: true,
+      needsContact: true,
+      isDuplicateContact: false,
+      ok: false,
+      message: guideMsg,
+    }
+  }
+
+  const duplicate = sameNameOthers.some((o) => {
+    const otherDigits = contactDigits(o.contact)
+    return otherDigits !== '' && otherDigits === digits
+  })
+  if (duplicate) {
+    return {
+      hasSameName: true,
+      needsContact: false,
+      isDuplicateContact: true,
+      ok: false,
+      message: '같은 이름의 다른 보호자와 연락처가 같아요. 다른 연락처를 입력해 주세요.',
+    }
+  }
+
+  return {
+    hasSameName: true,
+    needsContact: false,
+    isDuplicateContact: false,
+    ok: true,
+    message: guideMsg,
+  }
+}
+
 /**
  * 보호자 합치기(POST /api/owners/{id}/merge) 대상 후보 필터링:
  * - 자기 자신 제외
