@@ -70,5 +70,5 @@
 - 대표가 시안 C1 장부를 골랐다. 결정: 한 단계 메뉴(하위 메뉴 없음), 휴대폰 하단은 홈·메뉴 두 칸(메뉴 = 전체 메뉴 화면), 휴대폰 캘린더는 월 격자 칸 안에 강아지·보호자 이름 두 줄과 날짜 메모 표시. 계약은 `docs/DESIGN_SYSTEM.md`.
 - 병합: Antigravity B 토큰·기본 b2f2753, 재료·레시피·고객·업무 ec159f2 / Antigravity A 화면 틀·홈·캘린더·상담·생산·주문·정산·알림 59bf519 / Codex 구매처·영양·리포트·설치·비서·로그인·연동 c74b561. 기능·API·계산 함수는 바꾸지 않았다.
 - 확인: main에서 tsc 0, vitest 109 통과, vite build 성공. 외부 검토 링크로 PC 1280(홈·캘린더·재고·생산·수업 진행)과 휴대폰 390(로그인·전체 메뉴·캘린더·수업 준비·재고·구매처·영양·리포트) 가로 넘침 0.
-- 원격 검토용 실제 앱: 체험 서버와 분리된 인스턴스(`.tools/review/dist`, `.tools/review/data`, 서버 127.0.0.1:5392) + `scripts/review-proxy.mjs`(127.0.0.1:5390, 승인된 검토 주소의 Origin만 내부 주소로 바꿔 서버의 같은 출처 검사를 통과시키고 다른 출처는 그대로 403) + `cloudflared tunnel --http-host-header 127.0.0.1:5390 --url http://127.0.0.1:5390`. 주소는 터널을 다시 켜면 바뀌므로 REVIEW_ORIGIN도 함께 바꾼다.
+- 원격 검토용 실제 앱(`scripts/review-up.ps1` 한 번으로 실행, 도구의 2시간 제한과 무관하게 분리 실행, 주소는 `.tools/review/url.txt`): 체험 서버와 분리된 인스턴스(`.tools/review/dist`, `.tools/review/data`, 서버 127.0.0.1:5392) + `scripts/review-proxy.mjs`(127.0.0.1:5390, 승인된 검토 주소의 Origin만 내부 주소로 바꿔 서버의 같은 출처 검사를 통과시키고 다른 출처는 그대로 403) + `cloudflared tunnel --http-host-header 127.0.0.1:5390 --url http://127.0.0.1:5390`. 주소는 터널을 다시 켜면 바뀌므로 REVIEW_ORIGIN도 함께 바꾼다.
 - 남은 다듬기: 홈 '확인할 알림' 목록이 분홍 상자로 무거움, 휴대폰 재고 화면 위 빈 괘선. 대표 피드백과 함께 처리.
