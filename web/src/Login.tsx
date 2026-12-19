@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
-  ChefHat,
   ChevronRight,
   LoaderCircle,
   Lock,
-  ShieldCheck,
   Smartphone,
-  UsersRound,
 } from 'lucide-react'
 import type { Session } from './types'
 import {
@@ -19,30 +16,32 @@ import {
 import './login.css'
 
 const trialRoles = [
-  ['owner', '대표', '수업과 재료비, 구매 계획을 한눈에', ChefHat, '1111'],
-  ['staff', '직원', '수업 준비와 입출고 기록', UsersRound, '2222'],
-  ['admin', '관리자', '공방 관리와 변경 이력 확인', ShieldCheck, '3333'],
+  ['owner', '대표', '수업과 재료비, 구매 계획을 한눈에', '1111'],
+  ['staff', '직원', '수업 준비와 입출고 기록', '2222'],
+  ['admin', '관리자', '공방 관리와 변경 이력 확인', '3333'],
 ] as const
 
 const productionRoles = [
-  ['owner', '대표', '수업 · 재고 · 매출 전체 관리', ChefHat],
-  ['staff', '직원', '수업 준비와 입출고 기록', UsersRound],
-  ['admin', '관리자', '공방 관리와 변경 이력 확인', ShieldCheck],
+  ['owner', '대표', '수업 · 재고 · 매출 전체 관리'],
+  ['staff', '직원', '수업 준비와 입출고 기록'],
+  ['admin', '관리자', '공방 관리와 변경 이력 확인'],
 ] as const
 
 function BrandMark() {
   return (
-    <div className="brand row">
-      <img width="30" height="30" src="/icon.svg" alt="" />
-      <strong>Mungs</strong>
-      <span>Manager</span>
-    </div>
+    <header className="login-mast">
+      <div className="ledger-wordmark">
+        <strong>Mungs</strong>
+        <span>Manager</span>
+      </div>
+      <small>Workshop Operations</small>
+    </header>
   )
 }
 
 function PhoneConnectLink() {
   return ['localhost', '127.0.0.1'].includes(location.hostname) ? (
-    <a className="text-btn phone" href="/phone">
+    <a className="text-btn login-phone" href="/phone">
       <Smartphone />
       휴대폰 연결
       <ChevronRight />
@@ -120,31 +119,28 @@ export default function Login({ signedIn }: { signedIn: (session: Session) => vo
     productionRoles.find(([role]) => role === selectedRole)?.[1] ?? '대표'
 
   return (
-    <div className="welcome">
-      <main className="signin">
-        <section className="welcome-art">
-          <div>
-            <BrandMark />
-            <div className="welcome-copy">
-              <p className="welcome-eyebrow">Workshop Operations</p>
-              <h1>
-                오늘의 수업과 준비를
-                <br />
-                단정하게 정리해요
-              </h1>
-              <p className="welcome-sub">
-                예약부터 계량표, 재고, 구매처별 장보기까지 한 화면에서 관리합니다.
-              </p>
-            </div>
+    <div className="ledger-login">
+      <main className="login-book">
+        <BrandMark />
+        <section className="login-intro">
+          <div className="login-copy">
+            <h1>
+              오늘의 수업과 준비를
+              <br />
+              단정하게 정리해요
+            </h1>
+            <p className="login-sub">
+              예약부터 계량표, 재고, 구매처별 장보기까지 한 화면에서 관리합니다.
+            </p>
           </div>
-          <ul className="welcome-points">
+          <ul className="login-points">
             <li>수업·생산 통합 계량표 자동 계산</li>
             <li>보유량·안전재고·입고 예정 실시간 추적</li>
             <li>식이 주의 재료 사전 확인 및 알림</li>
           </ul>
         </section>
 
-        <section className="account-list stack">
+        <section className="login-accounts stack">
           {mode === null ? (
             <div className="login-checking stack" aria-live="polite">
               <LoaderCircle size={22} className="spin muted" aria-hidden="true" />
@@ -164,7 +160,7 @@ export default function Login({ signedIn }: { signedIn: (session: Session) => vo
               <p className="muted">역할을 선택한 뒤 발급된 PIN을 입력해 주세요.</p>
 
               <div className="login-role-list" role="group" aria-label="로그인 역할 선택">
-                {productionRoles.map(([role, title, detail, Icon]) => {
+                {productionRoles.map(([role, title, detail]) => {
                   const selected = selectedRole === role
                   return (
                     <button
@@ -179,9 +175,6 @@ export default function Login({ signedIn }: { signedIn: (session: Session) => vo
                         pinInputRef.current?.focus()
                       }}
                     >
-                      <span className="role-icon">
-                        <Icon size={19} />
-                      </span>
                       <span className="login-role-copy">
                         <b>{title}</b>
                         <small>{detail}</small>
@@ -232,27 +225,26 @@ export default function Login({ signedIn }: { signedIn: (session: Session) => vo
               <span className="pill demo">가상 데이터 체험</span>
               <h2>어떤 역할로 시작할까요?</h2>
               <p className="muted">계정을 선택하면 바로 로그인돼요.</p>
-              {trialRoles.map(([role, title, detail, Icon, demoPin]) => (
-                <button
-                  key={role}
-                  type="button"
-                  className={'account row ' + role}
-                  disabled={pending}
-                  onClick={() => void submitLogin(role, demoPin)}
-                >
-                  <span className="role-icon">
-                    <Icon size={20} />
-                  </span>
-                  <span>
-                    <b>
-                      {title}
-                      {role === 'staff' ? '으로' : '로'} 시작
-                    </b>
-                    <small>{detail}</small>
-                  </span>
-                  <ArrowRight size={18} />
-                </button>
-              ))}
+              <div className="login-role-list">
+                {trialRoles.map(([role, title, detail, demoPin]) => (
+                  <button
+                    key={role}
+                    type="button"
+                    className={'login-role-btn trial ' + role}
+                    disabled={pending}
+                    onClick={() => void submitLogin(role, demoPin)}
+                  >
+                    <span>
+                      <b>
+                        {title}
+                        {role === 'staff' ? '으로' : '로'} 시작
+                      </b>
+                      <small>{detail}</small>
+                    </span>
+                    <ArrowRight size={18} />
+                  </button>
+                ))}
+              </div>
               {error && (
                 <p role="alert" className="warning">
                   {error}

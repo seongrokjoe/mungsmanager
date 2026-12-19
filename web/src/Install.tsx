@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Props } from './types'
+import './install.css'
 
 const BANNER_DISMISSED_KEY = 'mungs:install-banner-dismissed'
 
@@ -52,7 +53,7 @@ export function InstallBanner({ onOpen }: { onOpen: () => void }) {
   const [dismissed, setDismissed] = useState(() => readDismissed())
   if (dismissed || isStandalone() || !isIosSafari()) return null
   return (
-    <div className="install-banner" role="region" aria-label="홈 화면 추가 안내">
+    <div className="install-banner ledger-install-banner" role="region" aria-label="홈 화면 추가 안내">
       <div className="install-banner-copy">
         <Smartphone size={18} />
         <span>아이폰 홈 화면에 추가하면 앱처럼 한 번에 열 수 있어요.</span>
@@ -103,13 +104,10 @@ export default function Install(_props: Props) {
   const iosOtherBrowser = isIosDevice() && !isIosSafari()
 
   return (
-    <div className="stack">
-      <section className="card stack">
+    <div className="install-guide stack">
+      <section className="stack">
         <div className="between wrap">
-          <div className="row">
-            <Smartphone size={19} />
-            <h2>{installed ? '홈 화면 앱으로 실행 중이에요' : '홈 화면에 추가하기'}</h2>
-          </div>
+          <h2>{installed ? '홈 화면 앱으로 실행 중이에요' : '설치 안내'}</h2>
           <span className={'pill ' + (installed ? '' : 'demo')}>
             {installed ? '설치됨' : '브라우저 실행 중'}
           </span>
@@ -135,7 +133,7 @@ export default function Install(_props: Props) {
           {iphoneSteps.map(({ num, icon: Icon, title, detail }) => (
             <article key={num} className="install-step">
               <div className="install-step-head">
-                <span className="install-step-num">STEP {num}</span>
+                <span className="install-step-num">{num}</span>
                 <span className="install-step-icon" aria-hidden="true">
                   <Icon size={18} />
                 </span>
@@ -147,7 +145,7 @@ export default function Install(_props: Props) {
         </div>
       </section>
 
-      <section className="card stack" aria-label="안드로이드 Chrome 안내">
+      <section className="stack" aria-label="안드로이드 Chrome 안내">
         <div className="between wrap">
           <h2>안드로이드 Chrome 안내</h2>
           <span className="pill demo">Chrome</span>

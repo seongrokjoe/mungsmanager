@@ -1,0 +1,61 @@
+.ledger-install-banner.install-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.ledger-install-banner .install-banner-actions { margin-left: auto; }
+.ledger-install-banner .install-banner-copy { flex: 1 1 auto; }
+.install-guide.stack { gap: var(--space-6); overflow-wrap: anywhere; word-break: keep-all; }
+.install-guide h2 { font: bold var(--text-lg)/1.5 var(--font-serif); }
+
+.install-guide .install-steps, .install-guide .install-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink);
+}
+
+.install-guide .install-step, .install-guide .install-list li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-light);
+  background: none;
+  border-radius: var(--radius);
+  box-shadow: none;
+  font-size: var(--text-base);
+  color: var(--ink);
+}
+
+.install-guide .install-step { grid-template-columns: auto 1fr 2fr; }
+.install-guide .install-step-head { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+.install-guide .install-step-num { color: var(--vermilion); font: bold var(--text-lg)/1 var(--font-serif); }
+.install-guide .install-step-icon, .install-guide .install-list svg {
+  display: inline-flex;
+  color: var(--ink-secondary);
+  width: auto;
+  height: auto;
+  background: none;
+}
+.install-guide .install-step h3 { font: bold var(--text-base)/1.5 var(--font-sans); margin: 0; }
+.install-guide .install-step p { color: var(--ink-secondary); font-size: var(--text-base); margin: 0; }
+.install-guide .notice.row { align-items: flex-start; }
+.install-guide .notice svg { flex: none; }
+
+@media (max-width: 900px) {
+  .install-guide .install-step { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--space-2); }
+  .install-guide .install-step p { grid-column: 2; font-size: var(--text-sm); }
+}

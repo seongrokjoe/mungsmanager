@@ -129,7 +129,7 @@ export default function Reports(p: Props) {
 
       {/* 기간 정산 메뉴 안내 및 바로가기 */}
       <div className="rp-settlement-banner" role="note">
-        <div className="row" style={{ gap: '8px' }}>
+        <div className="row" style={{ gap: 'var(--space-2)' }}>
           <Info size={16} />
           <span className="small">기간 정산은 정산 메뉴에서 볼 수 있어요.</span>
         </div>
@@ -150,39 +150,39 @@ export default function Reports(p: Props) {
       ) : (
         <>
           {/* 핵심 요약 KPI */}
-          <div className="rp-kpis">
-            <section className="card rp-kpi">
-              <span className="rp-kpi-label">총 매출</span>
-              <strong className="rp-kpi-val">{won(report.revenue)}</strong>
-              <span className="rp-kpi-sub">수업 매출 {won(report.classRevenue)}</span>
+          <div className="figure-strip rp-kpis">
+            <section className="rp-kpi">
+              <span className="figure-label">총 매출</span>
+              <strong className="figure-value">{won(report.revenue)}</strong>
+              <span className="figure-note">수업 매출 {won(report.classRevenue)}</span>
             </section>
-            <section className="card rp-kpi">
-              <span className="rp-kpi-label">총이익</span>
-              <strong className={'rp-kpi-val' + (report.grossProfit < 0 ? ' neg' : '')}>
+            <section className="rp-kpi">
+              <span className="figure-label">총이익</span>
+              <strong className={'figure-value' + (report.grossProfit < 0 ? ' neg' : '')}>
                 {won(report.grossProfit)}
               </strong>
-              <span className="rp-kpi-sub">매출 − 출고·수업 재료비</span>
+              <span className="figure-note">매출 − 출고·수업 재료비</span>
             </section>
-            <section className="card rp-kpi">
-              <span className="rp-kpi-label">이익률</span>
-              <strong className={'rp-kpi-val' + (report.margin < 0 ? ' neg' : '')}>
+            <section className="rp-kpi">
+              <span className="figure-label">이익률</span>
+              <strong className={'figure-value' + (report.margin < 0 ? ' neg' : '')}>
                 {formatPct(report.margin)}
               </strong>
-              <span className="rp-kpi-sub">총이익 ÷ 매출</span>
+              <span className="figure-note">총이익 ÷ 매출</span>
             </section>
-            <section className="card rp-kpi">
-              <span className="rp-kpi-label">완료 재료비</span>
-              <strong className="rp-kpi-val">
+            <section className="rp-kpi">
+              <span className="figure-label">완료 재료비</span>
+              <strong className="figure-value">
                 {won(report.classMaterialCost + report.productionMaterialCost)}
               </strong>
-              <span className="rp-kpi-sub">
+              <span className="figure-note">
                 수업 {won(report.classMaterialCost)} · 생산 {won(report.productionMaterialCost)}
               </span>
             </section>
           </div>
 
           {/* 월간 원가·매출 비교 차트 (CSS/SVG, 무의존성) */}
-          <section className="card stack">
+          <section className="stack">
             <div className="between wrap">
               <h2>월간 금액 구성</h2>
               <span className="small muted tabular">
@@ -212,7 +212,7 @@ export default function Reports(p: Props) {
           </section>
 
           {/* 제품별 매출·재료비·총이익·이익률 */}
-          <section className="card stack">
+          <section className="stack">
             <div className="between wrap">
               <h2>제품별 매출 · 수익성</h2>
               <span className="small muted tabular">

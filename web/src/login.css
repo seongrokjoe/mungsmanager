@@ -1,91 +1,103 @@
-/* 운영 모드 로그인 화면 보조 스타일 (styles.css 디자인 토큰 기반) */
-.login-checking {
-  align-items: center;
-  justify-content: center;
-  min-height: 220px;
-  text-align: center;
+.ledger-login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--paper);
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.login-role-list {
+.login-book {
+  width: min(100%, calc(var(--max-w) * .82));
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6) calc(2 * var(--space-6));
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: var(--space-6);
+}
+
+.login-mast {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 3px double var(--ink);
+  padding-bottom: var(--space-2);
+}
+
+.login-mast small, .login-accounts > .pill {
+  font-size: var(--text-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.login-intro {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: space-between;
+  gap: var(--space-6);
 }
+
+.login-copy h1 {
+  font: bold var(--text-h1)/1.42 var(--font-serif);
+  letter-spacing: -.045em;
+  margin: 0 0 var(--space-4);
+}
+
+.login-sub { color: var(--ink-secondary); line-height: 1.75; }
+
+.login-points {
+  margin: 0;
+  list-style: decimal-leading-zero inside;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+.login-points li { padding: var(--space-3) 0; border-top: 1px solid var(--rule); }
+.login-points li::marker { color: var(--vermilion); font-variant-numeric: tabular-nums; }
+
+.login-accounts.stack { gap: var(--space-2); min-width: 0; }
+.login-accounts > .pill { align-self: flex-start; color: var(--ink-secondary); }
+.login-accounts > .pill::before { background: var(--vermilion); }
+.login-accounts h2 { font: bold var(--text-xl)/1.4 var(--font-serif); }
+.login-accounts > p { font-size: var(--text-sm); }
+.login-role-list { border-top: 1px solid var(--ink); margin-block: var(--space-2); }
 
 .login-role-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: var(--space-3);
   width: 100%;
-  min-height: 58px;
-  padding: 12px 14px;
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  transition: border-color 0.14s, background-color 0.14s;
-}
-
-.login-role-btn .role-icon {
-  width: 38px;
-  height: 38px;
-}
-
-.login-role-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.login-role-copy b {
-  font-size: 15px;
-  font-weight: 650;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: var(--space-4) var(--space-2);
+  background: transparent;
   color: var(--ink);
-  letter-spacing: -0.02em;
+  text-align: left;
 }
 
-.login-role-copy small {
-  font-size: 13px;
-  color: var(--muted);
-}
+.login-role-btn:not(:disabled):hover { background: var(--paper-deep); }
+.login-role-btn.selected, .login-role-btn:hover b, .login-role-btn.trial svg { color: var(--vermilion); }
+.login-role-btn.selected { border-bottom-color: currentColor; }
+.login-role-btn.selected::after { content: '선택'; font-size: var(--text-sm); flex: none; }
+.login-role-btn small { display: block; font-size: var(--text-sm); color: var(--ink-muted); margin-top: var(--space-1); }
+.login-pin-form.stack { gap: var(--space-3); }
+.login-phone.text-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-1); }
+.login-phone svg { width: var(--space-4); height: var(--space-4); }
 
-.login-role-btn.selected {
-  border-color: var(--pine);
-  background: var(--mint);
-}
-
-.login-role-btn.selected .role-icon {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: var(--surface);
-}
-
-.login-role-btn.selected .login-role-copy b {
-  color: var(--pine);
-}
-
-.login-pin-form {
-  margin-top: 4px;
-  gap: 12px;
-}
-
-.login-pin-form input[type="password"] {
-  min-height: 48px;
-  letter-spacing: 0.16em;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (hover: hover) {
-  .login-role-btn:not(.selected):not(:disabled):hover {
-    border-color: var(--line-strong);
-    background: var(--paper);
-  }
-}
-
-@media (max-width: 700px) {
-  .login-role-btn {
-    min-height: 54px;
-    padding: 11px 12px;
-  }
+@media (max-width: 900px) {
+  .ledger-login { padding: var(--space-5) var(--space-4); align-items: start; }
+  .login-book { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .login-points { display: none; }
+  .login-copy h1 { font-size: calc(var(--text-xl) + var(--space-1)); margin-bottom: var(--space-2); }
+  .login-sub { font-size: var(--text-sm); }
+  .login-phone.text-btn { min-height: calc(var(--row-h) + var(--space-2)); }
 }
