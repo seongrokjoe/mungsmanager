@@ -15,6 +15,7 @@ AuthSetup.AddAuth(builder);
 // MUNGS_AI_MODE 등 설정에 따른 구현 교체 지점. 외부 AI는 아직 연결하지 않는다.
 builder.Services.AddSingleton<ISummarizer, RuleSummarizer>();
 builder.Services.AddSingleton<IReceiptReader, MockReceiptReader>();
+NotificationApi.Add(builder);
 AutomationSetup.AddAutomation(builder);
 IntegrationSetup.AddIntegrations(builder);
 BackupSetup.AddBackup(builder);
@@ -26,6 +27,7 @@ StoreSetup.InitStore(app, createSeed(Domain.KoreanDay(app.Services.GetRequiredSe
 
 if (access.Production)
     app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto });
+Phone.UseTailnet(app);
 app.UseRouting();
 app.Use(async (context, next) =>
 {
@@ -80,6 +82,7 @@ AutomationSetup.MapAutomation(app);
 MockSetup.MapMock(app);
 
 var api = app.MapGroup("/api").RequireAuthorization();
+NotificationApi.Map(api);
 RecordingFiles.Map(api);
 var readOnlyOrders = app.Configuration.GetValue("Commerce:ReadOnly", true);
 decimal purchaseLimit = Math.Max(0,app.Configuration.GetValue("Purchases:Limit",200_000m));

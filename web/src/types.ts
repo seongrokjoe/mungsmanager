@@ -34,7 +34,7 @@ export interface State {
   earlier:{from:string;count:number;shortages:Part[]} | null
 }
 export interface Session { role: 'owner' | 'staff' | 'admin'; name: string }
-export type Page = 'home'|'calendar'|'bookings'|'consult'|'prep'|'shopping'|'stock'|'inventory'|'tasks'|'recipes'|'dogs'|'production'|'orders'|'integrations'|'reports'|'audit'|'assistant'|'install'|'catalog'|'nutrition'|'settlement'|'more'
+export type Page = 'home'|'calendar'|'bookings'|'consult'|'prep'|'shopping'|'stock'|'inventory'|'tasks'|'recipes'|'dogs'|'production'|'orders'|'integrations'|'reports'|'audit'|'assistant'|'install'|'catalog'|'nutrition'|'settlement'|'notifications'|'more'
 export interface Props {
   page: Page
   state: State
@@ -81,4 +81,13 @@ export interface Settlement {
   store: { orders: number; revenue: number; cancelledAmount: number; returnedAmount: number }
   purchases: { receipts: number; receiptTotal: number }
   revenue: number; materialCost: number; grossProfit: number; margin: number; limitations: string[]
+}
+// 계약 v13 (docs/API_SPEC.md '알림과 휴대폰 HTTPS 접속')
+export type NotificationKind = 'classCheck' | 'stockForecast' | 'productionPrep' | 'test'
+export interface AppNotification { id: string; kind: NotificationKind; title: string; body: string; screen: string; relatedId?: string | null; createdAt: string; read: boolean }
+export interface NotificationRule { enabled: boolean; time: string; roles: Session['role'][] }
+export interface NotificationSettings {
+  classCheck: NotificationRule
+  stockForecast: NotificationRule & { days: number }
+  productionPrep: NotificationRule & { daysBefore: number }
 }

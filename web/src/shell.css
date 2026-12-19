@@ -93,3 +93,33 @@
     padding-right: clamp(20px, 3vw, 40px);
   }
 }
+
+/* 헤더 알림 종 아이콘 및 안 읽음 배지 (모바일·PC 공통) */
+.head-bell {
+  position: relative;
+}
+
+.head-bell.active {
+  background: var(--mint);
+  color: var(--pine);
+}
+
+.head-bell-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--clay);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
