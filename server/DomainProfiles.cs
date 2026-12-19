@@ -29,7 +29,9 @@ public partial record Workshop : IJsonOnDeserialized
     void IJsonOnDeserialized.OnDeserialized()
     {
         // 구버전 스냅샷은 저장 전 여러 번 읽어도 같은 보호자 ID를 반환해야 한다.
-        var byName = Owners.ToDictionary(o => o.Name, StringComparer.Ordinal);
+        // ID가 없는 강아지는 이름으로 저장할 때와 같이 먼저 등록된 보호자에 연결한다.
+        var byName = new Dictionary<string, Owner>(StringComparer.Ordinal);
+        foreach (var owner in Owners) byName.TryAdd(owner.Name, owner);
         for (int index = 0; index < Dogs.Count; index++)
         {
             var dog = Dogs[index];
@@ -48,10 +50,13 @@ public partial record Workshop : IJsonOnDeserialized
 
 public static partial class Domain
 {
+    private static string ContactDigits(string? contact) =>
+        contact == null ? "" : new string(contact.Where(char.IsAsciiDigit).ToArray());
+
     public static Owner MaskContact(Owner owner)
     {
         if (owner.Contact is null) return owner;
-        var digits = new string(owner.Contact.Where(char.IsAsciiDigit).ToArray());
+        var digits = ContactDigits(owner.Contact);
         return owner with { Contact = digits.Length > 4 ? "****" + digits[^4..] : "****" };
     }
 
@@ -107,9 +112,12 @@ public static partial class Domain
     {
         var old = Previous(w.Owners, input.Id, o => o.Id);
         var name = Text(input.Name, "보호자명");
-        Require(!w.Owners.Any(o => o.Id != input.Id && o.Name == name), "이미 등록된 보호자명이에요.");
         var contact = fields.TryGetProperty("contact", out _) ? input.Contact?.Trim() : old?.Contact;
         Require(contact is null || contact.Length <= 100, "연락처는 100자까지 입력해 주세요.");
+        var digits = ContactDigits(contact);
+        Require(!w.Owners.Any(o => o.Id != input.Id && o.Name == name &&
+            (digits.Length == 0 || ContactDigits(o.Contact) == digits)),
+            "같은 이름의 보호자가 있어요. 구분할 연락처를 입력해 주세요.");
         var note = fields.TryGetProperty("note", out _) ? Text(input.Note, "보호자 메모", 2000, true) : old?.Note ?? "";
         var saved = new Owner(Id(input.Id), name, string.IsNullOrEmpty(contact) ? null : contact, note);
         return w with

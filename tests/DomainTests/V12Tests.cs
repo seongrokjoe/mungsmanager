@@ -28,6 +28,21 @@ public sealed class V12Tests : Fixtures
     }
 
     [Fact]
+    public void LegacyDogsUseFirstNamesakeButAnExplicitIdStillSelectsTheSecond()
+    {
+        var w = Data();
+        var dog = w.Dogs.Single();
+        w = w with { Owners = [new("first", dog.Owner), new("second", dog.Owner, "010-0000-2211")] };
+        var restored = System.Text.Json.JsonSerializer.Deserialize<Workshop>(System.Text.Json.JsonSerializer.Serialize(w))!;
+        Assert.Equal("first", restored.Dogs.Single().OwnerId);
+        var linked = Apply(restored, "dogs", new { dog = dog with { OwnerId = "second" } });
+        Assert.Equal("second", linked.Dogs.Single().OwnerId);
+        var legacy = Apply(linked, "dogs", new { dog = new { dog.Id, dog.Owner, dog.Name, dog.Breed, dog.Weight, dog.Avoid, dog.Note } });
+        Assert.Equal("first", legacy.Dogs.Single().OwnerId);
+        Assert.Equal(2, legacy.Owners.Count);
+    }
+
+    [Fact]
     public void OmittedPricePreservesNullOrValueWhileExplicitNullClearsIt()
     {
         var w = Apply(Data(), "settings", new { defaultClassPrice = 10_000_000 });

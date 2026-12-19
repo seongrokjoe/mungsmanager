@@ -62,6 +62,85 @@ public sealed partial class WorkshopApiTests
         Assert.False(rows.Read());
     }
 
+    private static async Task CheckNamesakeError(HttpResponseMessage response)
+    {
+        Assert.Equal(BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("같은 이름의 보호자가 있어요. 구분할 연락처를 입력해 주세요.", body.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task NamesakeSplitRequiresDistinctDigitsAndKeepsBothOwnersAfterRestart()
+    {
+        using var client = await SignedIn();
+        var w = (await Read(client)).Workshop;
+        var first = w.Dogs[0];
+        var second = w.Dogs[1];
+        const string original = "010-0000-1201";
+        const string other = "010-0000-1202";
+        await Check(await client.PostAsJsonAsync("/api/owners", new
+        {
+            revision = 1, requestId = "original", owner = new { id = first.OwnerId, name = first.Owner, contact = original }
+        }), OK);
+        await Check(await client.PostAsJsonAsync($"/api/owners/{second.OwnerId}/merge",
+            new { revision = 2, requestId = "join", targetId = first.OwnerId }), OK);
+        var url = $"/api/owners/{first.OwnerId}/split";
+        var split = new { revision = 3, requestId = "separate", dogIds = new[] { second.Id },
+            owner = new { name = first.Owner, contact = other } };
+        foreach (var contact in new[] { "", "  ", "연락처 없음", "010 0000 1201" })
+            await CheckNamesakeError(await client.PostAsJsonAsync(url, split with { owner = split.owner with { contact = contact } }));
+        await Check(await client.PostAsJsonAsync(url, split), OK);
+
+        host.Dispose();
+        host = new App(directory.FullName);
+        using var restarted = await SignedIn();
+        var saved = (await Read(restarted)).Workshop;
+        var namesakes = saved.Owners.Where(o => o.Name == first.Owner).ToList();
+        Assert.Equal([original, other], namesakes.Select(o => o.Contact));
+        Assert.Equal(namesakes.Select(o => o.Id), saved.Dogs.Take(2).Select(d => d.OwnerId));
+        Assert.All(saved.Dogs.Take(2), d => Assert.Equal(first.Owner, d.Owner));
+        var audit = await restarted.GetStringAsync("/api/audit");
+        Assert.DoesNotContain(original, audit);
+        Assert.DoesNotContain(other, audit);
+        using var db = new SqliteConnection($"Data Source={Path.Combine(directory.FullName, "mungs.db")}");
+        db.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT group_concat(Payload) FROM WorkshopRevisions WHERE Action LIKE 'owners%'";
+        var payloads = Assert.IsType<string>(cmd.ExecuteScalar());
+        Assert.DoesNotContain(original, payloads);
+        Assert.DoesNotContain(other, payloads);
+    }
+
+    [Fact]
+    public async Task NamesakeEditsCheckAllOtherOwnersAndPreserveOmittedContact()
+    {
+        using var admin = await SignedIn("admin");
+        var first = (await Read(admin)).Workshop.Dogs[0];
+        var owner = new Owner("", first.Owner, "010-0000-1122");
+        var add = new { revision = 1, requestId = "second", owner };
+        await CheckNamesakeError(await admin.PostAsJsonAsync("/api/owners", add with { owner = owner with { Contact = null } }));
+        await Check(await admin.PostAsJsonAsync("/api/owners", add), OK);
+        var third = owner with { Contact = "010-0000-1133" };
+        await Check(await admin.PostAsJsonAsync("/api/owners", new { revision = 2, requestId = "third", owner = third }), OK);
+        var saved = (await Read(admin)).Workshop;
+        var second = saved.Owners[^2];
+        foreach (var contact in new string?[] { null, "", "01000001133" })
+            await CheckNamesakeError(await admin.PostAsJsonAsync("/api/owners", new
+            {
+                revision = 3, requestId = "edit", owner = second with { Contact = contact }
+            }));
+        await Check(await admin.PostAsJsonAsync("/api/owners", new
+        {
+            revision = 3, requestId = "edit", owner = new { second.Id, second.Name, note = "메모만 변경" }
+        }), OK);
+        Assert.Equal(second.Contact, (await Read(admin)).Workshop.Owners[^2].Contact);
+        await Check(await admin.PostAsJsonAsync("/api/owners", new
+        {
+            revision = 4, requestId = "new-contact", owner = second with { Contact = "010-0000-1144" }
+        }), OK);
+        Assert.Equal("010-0000-1144", (await Read(admin)).Workshop.Owners[^2].Contact);
+    }
+
     [Fact]
     public async Task StaffCannotSeeOrOverrideClassPricesEvenOnNewBookings()
     {
