@@ -1,4 +1,4 @@
-import type { Dog, Ingredient } from './types'
+import type { Dog, Ingredient, Owner } from './types'
 import type {
   ClassifiedWarnings,
   DogActivity,
@@ -193,4 +193,138 @@ export function buildWeightChartPoints(
     targetY: targetKg != null ? yFor(targetKg) : null,
     targetKg,
   }
+}
+
+export type OwnerReviewKind = 'duplicate_name' | 'legacy_multi_dog'
+
+export interface OwnerReviewFlag {
+  kind: OwnerReviewKind
+  label: string
+  detail: string
+}
+
+/**
+ * 보호자 목록의 '확인 필요' 조건(계약 v12):
+ * 1) 같은 이름의 보호자가 2명 이상인 경우
+ * 2) 자동 생성(legacy-) 보호자에게 강아지가 2마리 이상 묶여 있는 경우
+ */
+export function getOwnerReviewFlags(
+  owner: Pick<Owner, 'id' | 'name'>,
+  dogs: readonly Pick<Dog, 'id'>[],
+  allOwners: readonly Pick<Owner, 'id' | 'name'>[],
+): OwnerReviewFlag[] {
+  const flags: OwnerReviewFlag[] = []
+  const trimmed = owner.name.trim()
+  if (trimmed) {
+    const sameNameCount = allOwners.filter((o) => o.name.trim() === trimmed).length
+    if (sameNameCount >= 2) {
+      flags.push({
+        kind: 'duplicate_name',
+        label: '동명이인',
+        detail: `같은 이름('${trimmed}')의 보호자가 ${sameNameCount}명 있어요. 동일 인물이라면 합치기로 정리해 주세요.`,
+      })
+    }
+  }
+  if (owner.id.startsWith('legacy-') && dogs.length >= 2) {
+    flags.push({
+      kind: 'legacy_multi_dog',
+      label: '자동 생성 다견',
+      detail: `이전 데이터에서 자동 생성된 보호자에 강아지 ${dogs.length}마리가 묶여 있어요. 실제 보호자가 다르면 나누기로 분리해 주세요.`,
+    })
+  }
+  return flags
+}
+
+export function needsOwnerReview(
+  owner: Pick<Owner, 'id' | 'name'>,
+  dogs: readonly Pick<Dog, 'id'>[],
+  allOwners: readonly Pick<Owner, 'id' | 'name'>[],
+): boolean {
+  return getOwnerReviewFlags(owner, dogs, allOwners).length > 0
+}
+
+export interface SplitValidation {
+  ok: boolean
+  reason: string | null
+  remainingCount: number
+}
+
+/**
+ * 보호자 나누기(POST /api/owners/{id}/split) 입력 검증:
+ * - 옮길 강아지 1마리 이상 선택
+ * - 원래 보호자에게 최소 1마리 이상 남아야 함
+ * - 새 보호자 이름 필수 (1~100자)
+ */
+export function validateOwnerSplit(
+  totalDogCount: number,
+  selectedDogIds: readonly string[],
+  newOwnerName: string,
+): SplitValidation {
+  const uniqueSelected = new Set(selectedDogIds).size
+  const remainingCount = Math.max(0, totalDogCount - uniqueSelected)
+  if (totalDogCount < 2) {
+    return {
+      ok: false,
+      reason: '원래 보호자에게 최소 1마리는 남아야 해서 강아지가 2마리 이상일 때만 나눌 수 있어요.',
+      remainingCount,
+    }
+  }
+  if (uniqueSelected === 0) {
+    return {
+      ok: false,
+      reason: '새 보호자로 옮길 강아지를 1마리 이상 선택해 주세요.',
+      remainingCount,
+    }
+  }
+  if (uniqueSelected >= totalDogCount) {
+    return {
+      ok: false,
+      reason: '원래 보호자에게 최소 1마리는 남아야 해요. 모두 옮기려면 보호자 정보 수정을 이용해 주세요.',
+      remainingCount: 0,
+    }
+  }
+  const trimmedName = newOwnerName.trim()
+  if (!trimmedName) {
+    return {
+      ok: false,
+      reason: '새 보호자 이름을 입력해 주세요.',
+      remainingCount,
+    }
+  }
+  if (trimmedName.length > 100) {
+    return {
+      ok: false,
+      reason: '새 보호자 이름은 100자 이하로 입력해 주세요.',
+      remainingCount,
+    }
+  }
+  return { ok: true, reason: null, remainingCount }
+}
+
+/**
+ * 보호자 합치기(POST /api/owners/{id}/merge) 대상 후보 필터링:
+ * - 자기 자신 제외
+ * - 이름·연락처·메모 검색
+ * - 같은 이름 보호자를 상단에 우선 정렬
+ */
+export function filterMergeTargets(
+  sourceOwner: Pick<Owner, 'id' | 'name'>,
+  allOwners: readonly Owner[],
+  query: string,
+): Owner[] {
+  const q = query.trim().toLowerCase()
+  const sourceName = sourceOwner.name.trim()
+  return allOwners
+    .filter((o) => {
+      if (o.id === sourceOwner.id) return false
+      if (!q) return true
+      const hay = [o.name, o.contact ?? '', o.note ?? ''].join(' ').toLowerCase()
+      return hay.includes(q)
+    })
+    .sort((a, b) => {
+      const aSame = a.name.trim() === sourceName ? 0 : 1
+      const bSame = b.name.trim() === sourceName ? 0 : 1
+      if (aSame !== bSame) return aSame - bSame
+      return a.name.localeCompare(b.name, 'ko')
+    })
 }

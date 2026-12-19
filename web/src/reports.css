@@ -1,5 +1,24 @@
 .rp { min-width: 0 }
 
+/* 기간 정산 안내 배너 */
+.rp-settlement-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-secondary);
+}
+
+.rp-settlement-banner svg {
+  color: var(--pine);
+  flex-shrink: 0;
+}
+
 /* KPI 요약 4열 그리드 */
 .rp-kpis {
   display: grid;

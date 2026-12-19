@@ -28,6 +28,7 @@ import {
   formatHistoryDateTime,
   formatUnitPrice,
   isSafeExternalUrl,
+  parseReceiptShippingFee,
   priceSourceLabel,
   receiptMatchLabel,
   sortCatalogProducts,
@@ -178,6 +179,7 @@ export default function Catalog(props: Props) {
   // 영수증 등록 상태
   const [receiptSupplier, setReceiptSupplier] = useState('')
   const [receiptDate, setReceiptDate] = useState(state.today)
+  const [receiptShippingFee, setReceiptShippingFee] = useState('')
   const [receiptRows, setReceiptRows] = useState<ReceiptItemDraft[]>([emptyReceiptRow()])
   const [preview, setPreview] = useState<ReceiptPreview | null>(null)
   const [previewBusy, setPreviewBusy] = useState(false)
@@ -329,11 +331,20 @@ export default function Catalog(props: Props) {
     {
       key: 'total',
       label: '합계 금액',
-      width: '112px',
+      width: '124px',
       align: 'right',
       mobileRole: 'right',
-      sortValue: (r) => r.lines.reduce((s, l) => s + l.item.amount, 0),
-      render: (r) => <b>{won(r.lines.reduce((s, l) => s + l.item.amount, 0))}</b>,
+      sortValue: (r) => r.lines.reduce((s, l) => s + l.item.amount, 0) + (r.shippingFee ?? 0),
+      render: (r) => {
+        const itemsSum = r.lines.reduce((s, l) => s + l.item.amount, 0)
+        const ship = r.shippingFee ?? 0
+        return (
+          <span>
+            <b>{won(itemsSum + ship)}</b>
+            {ship > 0 && <span className="dl-sub"> (배송 {won(ship)})</span>}
+          </span>
+        )
+      },
     },
     {
       key: 'actor',
@@ -514,10 +525,11 @@ export default function Catalog(props: Props) {
     }
   }
 
-  function buildReceiptPayload(): { supplier: string; date: string; items: ReceiptItem[] } {
+  function buildReceiptPayload(): { supplier: string; date: string; shippingFee: number; items: ReceiptItem[] } {
     return {
       supplier: receiptSupplier.trim(),
       date: receiptDate.trim(),
+      shippingFee: parseReceiptShippingFee(receiptShippingFee),
       items: receiptRows.map((row) => ({
         name: row.name.trim(),
         quantity: Number(row.quantity),
@@ -529,7 +541,7 @@ export default function Catalog(props: Props) {
 
   async function requestReceiptPreview(e: React.FormEvent) {
     e.preventDefault()
-    const validationErr = validateReceiptDraft(receiptSupplier, receiptDate, receiptRows)
+    const validationErr = validateReceiptDraft(receiptSupplier, receiptDate, receiptRows, receiptShippingFee)
     if (validationErr) {
       setReceiptError(validationErr)
       setPreview(null)
@@ -566,7 +578,7 @@ export default function Catalog(props: Props) {
       setReceiptError('데이터가 변경되었어요. 영수증 미리보기를 다시 조회해 주세요.')
       return
     }
-    const validationErr = validateReceiptDraft(receiptSupplier, receiptDate, receiptRows)
+    const validationErr = validateReceiptDraft(receiptSupplier, receiptDate, receiptRows, receiptShippingFee)
     if (validationErr) {
       setReceiptError(validationErr)
       return
@@ -582,6 +594,7 @@ export default function Catalog(props: Props) {
     )
     if (ok) {
       setPreview(null)
+      setReceiptShippingFee('')
       setReceiptRows([emptyReceiptRow()])
     }
   }
@@ -795,7 +808,7 @@ export default function Catalog(props: Props) {
             </div>
 
             <form className="stack" onSubmit={requestReceiptPreview}>
-              <div className="cat-form-grid cols-2">
+              <div className="cat-form-grid cols-3">
                 <label className="field">
                   구매처
                   <input
@@ -822,6 +835,22 @@ export default function Catalog(props: Props) {
                     value={receiptDate}
                     onChange={(e) => {
                       setReceiptDate(e.target.value)
+                      setPreview(null)
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  배송비 (원, 선택)
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={10000000}
+                    step={1}
+                    placeholder="0"
+                    value={receiptShippingFee}
+                    onChange={(e) => {
+                      setReceiptShippingFee(e.target.value)
                       setPreview(null)
                     }}
                   />
@@ -893,6 +922,24 @@ export default function Catalog(props: Props) {
                 </datalist>
               </div>
 
+              {(() => {
+                const draftItemsSum = receiptRows.reduce((s, r) => {
+                  const n = Number(r.amount)
+                  return s + (Number.isFinite(n) && n > 0 ? n : 0)
+                }, 0)
+                const draftShip = parseReceiptShippingFee(receiptShippingFee)
+                const safeShip = Number.isFinite(draftShip) && draftShip > 0 ? draftShip : 0
+                return (
+                  <div className="cat-unit-preview num">
+                    <span>
+                      품목 소계 {won(draftItemsSum)}
+                      {safeShip > 0 ? ` + 배송비 ${won(safeShip)}` : ''}
+                    </span>
+                    <strong>총 {won(draftItemsSum + safeShip)}</strong>
+                  </div>
+                )
+              })()}
+
               {receiptError && (
                 <p role="alert" className="cat-error">
                   {receiptError}
@@ -929,8 +976,13 @@ export default function Catalog(props: Props) {
                       <CheckCircle2 size={17} />
                       영수증 미리보기 결과
                     </h3>
-                    <p className="cat-sub">
+                    <p className="cat-sub num">
                       {preview.supplier} · {preview.date} · {preview.lines.length}개 품목
+                      {(() => {
+                        const itemsSum = preview.lines.reduce((s, l) => s + l.item.amount, 0)
+                        const ship = preview.shippingFee ?? 0
+                        return ` · 합계 ${won(itemsSum + ship)}${ship > 0 ? ` (품목 ${won(itemsSum)} + 배송비 ${won(ship)})` : ''}`
+                      })()}
                     </p>
                   </div>
                   <span className={`cat-badge${confirmReady ? ' ok' : ' warn'}`}>
@@ -1168,10 +1220,19 @@ export default function Catalog(props: Props) {
           onClose={() => setDetailReceiptId(null)}
         >
           <div className="stack">
-            <div className="between wrap small muted tabular">
-              <span>{detailReceipt.actor} 등록 ({formatHistoryDateTime(detailReceipt.confirmedAt)})</span>
-              <b>합계 {won(detailReceipt.lines.reduce((s, l) => s + l.item.amount, 0))}</b>
-            </div>
+            {(() => {
+              const itemsSum = detailReceipt.lines.reduce((s, l) => s + l.item.amount, 0)
+              const ship = detailReceipt.shippingFee ?? 0
+              return (
+                <div className="between wrap small muted tabular">
+                  <span>{detailReceipt.actor} 등록 ({formatHistoryDateTime(detailReceipt.confirmedAt)})</span>
+                  <b>
+                    합계 {won(itemsSum + ship)}
+                    {ship > 0 ? ` (배송비 ${won(ship)} 포함)` : ''}
+                  </b>
+                </div>
+              )
+            })()}
             <ul className="mg-list">
               {detailReceipt.lines.map((l, idx) => (
                 <li key={idx}>
