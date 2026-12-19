@@ -14,7 +14,7 @@ public static partial class Domain
     };
 
     public static Workshop Apply(Workshop w, string action, JsonElement payload, string actor = "시스템", DateOnly? today = null,
-        DateTimeOffset? now = null)
+        DateTimeOffset? now = null, bool staff = false)
     {
         Require(payload.ValueKind == JsonValueKind.Object, "요청 형식을 확인해 주세요.");
 
@@ -25,6 +25,12 @@ public static partial class Domain
                 throw new ArgumentException("저장할 정보가 빠졌어요.");
             try
             {
+                if (staff && field == "booking" && json.ValueKind == JsonValueKind.Object && json.TryGetProperty("price", out _))
+                {
+                    var booking = json.Deserialize<System.Text.Json.Nodes.JsonObject>(Input)!;
+                    booking.Remove("price");
+                    json = JsonSerializer.SerializeToElement(booking);
+                }
                 return json.Deserialize<T>(Input) ?? throw new ArgumentException("저장할 정보가 비어 있어요.");
             }
             catch (JsonException ex)
@@ -44,8 +50,12 @@ public static partial class Domain
             ["stock"] => Stock(w, Read<StockChange>(), actor),
             ["dogs"] => SaveDog(w, Read<Dog>("dog"), payload.GetProperty("dog"), actor, today ?? Seed.Today),
             ["owners"] => SaveOwner(w, Read<Owner>("owner"), payload.GetProperty("owner")),
+            ["owners", var id, "split"] => SplitOwner(w, id, Read<SplitInput>(), payload.GetProperty("owner")),
+            ["owners", var id, "merge"] => MergeOwner(w, id, Read<MergeInput>().TargetId),
+            ["settings"] => w with { DefaultClassPrice = ClassPrice(Read<SettingsInput>().DefaultClassPrice) },
             ["recipes"] => SaveRecipe(w, Read<Recipe>("recipe"), payload.GetProperty("recipe").TryGetProperty("yield", out _)),
-            ["bookings"] => SaveBooking(w, Read<Booking>("booking")),
+            ["bookings"] => SaveBooking(w, Read<Booking>("booking"),
+                !staff && payload.GetProperty("booking").TryGetProperty("price", out _)),
             ["products"] => SaveProduct(w, Read<ProductInput>("product")),
             ["production", "runs"] => SaveRun(w, Read<RunInput>("run")),
             ["production", "runs", var id, "cancel"] => CloseRun(w, id, false, null, actor, now ?? DateTimeOffset.UtcNow),
@@ -178,7 +188,16 @@ public static partial class Domain
     private static void CheckPlanned(string status) =>
         Require(status == "planned", "이미 완료하거나 취소한 일정은 변경할 수 없어요.");
 
-    private static Workshop SaveBooking(Workshop w, Booking b)
+    private record SettingsInput(decimal DefaultClassPrice);
+
+    private static decimal ClassPrice(decimal price)
+    {
+        Require(price is >= 0 and <= 10_000_000 && decimal.Truncate(price) == price,
+            "수업료는 0~1천만 원 사이의 정수로 입력해 주세요.");
+        return price;
+    }
+
+    private static Workshop SaveBooking(Workshop w, Booking b, bool hasPrice)
     {
         var old = Previous(w.Bookings, b.Id, x => x.Id);
         if (old != null) CheckPlanned(old.Status);
@@ -188,10 +207,12 @@ public static partial class Domain
             "예약 시간을 확인해 주세요.");
         Require(w.Dogs.Any(d => d.Id == b.DogId), "등록된 강아지를 선택해 주세요.");
         CheckMenus(w, b.Menus, old?.Menus);
+        var price = old is null ? w.DefaultClassPrice : old.Price;
+        if (hasPrice) price = b.Price is decimal value ? ClassPrice(value) : null;
         var saved = b with
         {
             Id = Id(b.Id), Staff = Text(b.Staff, "담당자"), Note = Text(b.Note, "특이사항", 1000, true),
-            Completion = null
+            Completion = null, Price = price
         };
         return w with { Bookings = Put(w.Bookings, old, saved) };
     }

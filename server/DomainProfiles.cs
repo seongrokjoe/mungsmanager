@@ -56,14 +56,51 @@ public static partial class Domain
     }
 
     // 보호자 변경의 재전송 비교용 Payload에는 원문 대신 요청별 지문만 저장한다.
-    public static JsonElement OwnerReceipt(JsonElement body)
+    public static JsonElement OwnerReceipt(JsonElement body, bool transfer = false)
     {
-        if (!body.TryGetProperty("owner", out var owner) || owner.ValueKind != JsonValueKind.Object)
+        // 기존 저장 요청 지문은 유지하고, 분리·병합은 강아지 목록과 대상까지 비교한다.
+        var data = body;
+        if (!transfer && (!body.TryGetProperty("owner", out data) || data.ValueKind != JsonValueKind.Object))
             throw new ArgumentException("보호자 정보를 확인해 주세요.");
-        var fields = owner.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal)
+        var fields = data.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal)
             .Select(p => new { p.Name, p.Value });
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new { requestId = body.GetProperty("requestId"), fields });
         return JsonSerializer.SerializeToElement(new { hash = Convert.ToHexString(SHA256.HashData(bytes)) });
+    }
+
+    private record NewOwner(string Name, string? Contact = null, string Note = "");
+    private record SplitInput(List<string> DogIds, NewOwner Owner);
+    private record MergeInput(string TargetId);
+
+    private static Owner FindOwner(Workshop w, string id) =>
+        w.Owners.SingleOrDefault(o => o.Id == id) ?? throw new ArgumentException("보호자를 확인해 주세요.");
+
+    private static Workshop SplitOwner(Workshop w, string id, SplitInput input, JsonElement fields)
+    {
+        FindOwner(w, id);
+        var selected = input.DogIds.ToHashSet(StringComparer.Ordinal);
+        var dogs = w.Dogs.Where(d => d.OwnerId == id).ToList();
+        Require(selected.Count > 0 && selected.Count == input.DogIds.Count &&
+            dogs.Count(d => selected.Contains(d.Id)) == selected.Count, "해당 보호자의 강아지를 중복 없이 선택해 주세요.");
+        Require(dogs.Count > selected.Count, "기존 보호자에게 강아지가 한 마리 이상 남아야 해요.");
+        var owner = input.Owner;
+        var next = SaveOwner(w, new Owner("", owner.Name, owner.Contact, owner.Note), fields);
+        var target = next.Owners[^1];
+        return next with { Dogs = next.Dogs.Select(d => selected.Contains(d.Id)
+            ? d with { OwnerId = target.Id, Owner = target.Name } : d).ToList() };
+    }
+
+    private static Workshop MergeOwner(Workshop w, string id, string targetId)
+    {
+        FindOwner(w, id);
+        Require(id != targetId, "다른 보호자를 선택해 주세요.");
+        var target = FindOwner(w, targetId);
+        return w with
+        {
+            Owners = w.Owners.Where(o => o.Id != id).ToList(),
+            Dogs = w.Dogs.Select(d => d.OwnerId == id
+                ? d with { OwnerId = target.Id, Owner = target.Name } : d).ToList()
+        };
     }
 
     private static Workshop SaveOwner(Workshop w, Owner input, JsonElement fields)

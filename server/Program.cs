@@ -113,7 +113,8 @@ api.MapGet("/state", async (Store store, ClaimsPrincipal user, TimeProvider cloc
             Shipments = workshop.Shipments.Select(s => s with { UnitPrice = 0 }).ToList(),
             Tasks = workshop.Tasks.Where(Domain.StaffTask).ToList(),
             Purchases = workshop.Purchases.Select(Purchasing.HidePrice).ToList(),
-            Bookings = workshop.Bookings.Select(b => b with { Completion = Hide(b.Completion) }).ToList(),
+            DefaultClassPrice = 0,
+            Bookings = workshop.Bookings.Select(b => b with { Price = 0, Completion = Hide(b.Completion) }).ToList(),
             Batches = workshop.Batches.Select(b => b with { Completion = Hide(b.Completion) }).ToList()
         };
         plan = plan with
@@ -162,6 +163,8 @@ api.MapGet("/production/preview", async (Store store, TimeProvider clock, Claims
     Domain.PreviewRun((await store.Read()).Workshop, Domain.KoreanDay(clock), runId, startDate, items, user.IsInRole("staff")));
 api.MapGet("/production/monthly", async (Store store, string month) =>
     Domain.Monthly((await store.Read()).Workshop, month));
+api.MapGet("/reports/settlement", async (Store store, string from, string to) =>
+    Domain.Settlement((await store.Read()).Workshop, from, to)).RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/reports/monthly", async (Store store, string month) =>
     Domain.Report((await store.Read()).Workshop, month)).RequireAuthorization(p => p.RequireRole("owner", "admin"));
 api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limit) =>
@@ -172,13 +175,15 @@ api.MapGet("/stock/history", async (Store store, string? ingredientId, int? limi
 }).RequireAuthorization(p => p.RequireRole("owner","staff","admin"));
 
 foreach (var action in new[] { "consultations","consultations/{id}/summarize", "bookings","batches","dogs","recipes","ingredients","stock",
-    "owners","tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
+    "owners","owners/{id}/split","owners/{id}/merge","settings",
+    "tasks","tasks/{id}/complete","tasks/{id}/reopen","tasks/{id}/cancel",
     "products","production/targets","mock/orders/{id}/ship", "daynotes","daynotes/{id}/delete",
     "production/runs", "production/runs/{id}/cancel", "production/runs/{id}/complete",
     "commerce/orders/{id}/confirm","commerce/orders/{id}/invoice",
     "purchases","purchases/{id}/approve","purchases/{id}/cancel","catalog","receipts/confirm",
     "bookings/{id}/complete","bookings/{id}/cancel","batches/{id}/complete","batches/{id}/cancel" })
 {
+    var ownerAction = action is "owners" or "owners/{id}/split" or "owners/{id}/merge";
     var endpoint = api.MapPost("/" + action, async (HttpContext ctx, Store store, ISummarizer summarizer,
         IReceiptReader reader, TimeProvider clock, JsonElement body) =>
     {
@@ -196,7 +201,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
         try
         {
             var actor = ctx.User.Identity!.Name!;
-            var receipt = action == "owners" ? Domain.OwnerReceipt(body) : body;
+            var receipt = ownerAction ? Domain.OwnerReceipt(body, action != "owners") : body;
             var result = await store.Change(revision, key.GetString()!, actor, path, receipt,
                 workshop => action.Split('/')[0] switch
                 {
@@ -206,7 +211,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
                     "consultations" => Consultations.Change(workshop, path, body, actor, summarizer),
                     "purchases" => Purchasing.Change(workshop, path, body, actor, purchaseLimit),
                     "receipts" => Domain.ConfirmReceipt(workshop, revision, body, reader, actor, clock.GetUtcNow()),
-                    _ => Domain.Apply(workshop, path, body, actor, Domain.KoreanDay(clock), clock.GetUtcNow())
+                    _ => Domain.Apply(workshop, path, body, actor, Domain.KoreanDay(clock), clock.GetUtcNow(), ctx.User.IsInRole("staff"))
                 });
             return Results.Ok(new { revision = result });
         }
@@ -216,7 +221,7 @@ foreach (var action in new[] { "consultations","consultations/{id}/summarize", "
             return Results.Json(new { message = ex.Message }, statusCode: 403);
         }
     });
-    if (action is "owners" or "recipes" or "ingredients" or "products" or "production/targets" or "catalog" or "receipts/confirm"
+    if (ownerAction || action is "settings" or "recipes" or "ingredients" or "products" or "production/targets" or "catalog" or "receipts/confirm"
         or "purchases/{id}/approve" or "purchases/{id}/cancel")
         endpoint.RequireAuthorization(p => p.RequireRole("owner","admin"));
 }
