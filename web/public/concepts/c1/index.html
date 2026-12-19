@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>C1 장부 (Ledger) — MungsManager 디자인 시안</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="concept-strip" role="banner" aria-label="시안 비교 도구 막대">
+  <div class="concept-strip-inner">
+    <div class="strip-left">
+      <a class="strip-back" href="../index.html">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10.5 3L5.5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        시안 비교
+      </a>
+      <span class="strip-sep" aria-hidden="true">/</span>
+      <strong class="strip-id">C1 · 장부 (Ledger)</strong>
+    </div>
+    <div class="strip-right">
+      <a class="strip-link" href="#system" id="systemLink">구성 요소 견본</a>
+      <div class="role-switch" role="group" aria-label="역할 전환">
+        <button type="button" data-role="owner" aria-pressed="true">대표 윤서</button>
+        <button type="button" data-role="staff" aria-pressed="false">직원 민지</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="masthead-top">
+      <a class="wordmark" href="#home"><strong>Mungs</strong><span>Manager</span></a>
+      <div class="masthead-edition">
+        <span id="mastheadDate"></span>
+        <span class="edition-dot" aria-hidden="true">·</span>
+        <span id="mastheadRole"></span>
+      </div>
+      <a class="consult-link" href="#consult" id="consultEntry">
+        수업 진행
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </a>
+    </div>
+    <nav class="nav-wrap" aria-label="주 메뉴">
+      <div class="nav-groups" id="navGroups" role="menubar"></div>
+      <div class="nav-subbar" id="navSubbar" role="menu" aria-label="하위 메뉴"></div>
+    </nav>
+  </div>
+</header>
+
+<main class="page" id="app" tabindex="-1"></main>
+
+<div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
