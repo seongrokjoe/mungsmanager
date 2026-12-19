@@ -8,6 +8,7 @@ import { Modal, Period, add, dayNames, grams, monthStart, shortDate, weekStart, 
 import { AlertsPanel } from './AlertsPanel'
 import { InstallBanner } from './Install'
 import { classifyDogConflicts, classifySheetWarnings } from './dogProfileMath'
+import { MAX_CLASS_PRICE, validateClassPrice } from './settlementMath'
 import type { TasksState } from './tasksTypes'
 import './calendar.css'
 
@@ -457,7 +458,9 @@ function BookingDetails(props:Editing) {
           {w.ingredients.find(i=>i.id===p.ingredientId)?.name}<strong>{grams(p.grams)}</strong>
         </div>)}
         {session.role!=='staff'&&<div className="between">재료비<strong>{won(sheet.cost)}</strong></div>}
+        {session.role!=='staff'&&<div className="between">수업료<strong>{b.price!=null?won(b.price):'미지정'}</strong></div>}
       </div>}
+      {!sheet&&session.role!=='staff'&&<div className="between small"><span className="muted">수업료</span><strong className="tabular">{b.price!=null?won(b.price):'미지정'}</strong></div>}
       {mode==='detail'&&b.status!=='cancelled'&&props.openConsult&&<button type="button" className="btn block" onClick={()=>{close();props.openConsult?.(b.id)}}><NotebookPen size={17}/>수업 진행 열기</button>}
       {mode==='detail'&&b.status==='planned'&&<>
         <div className="row"><button className="btn danger block" onClick={()=>set('cancel')}>예약 취소</button>
@@ -475,8 +478,11 @@ function BookingDetails(props:Editing) {
 
 export function BookingEditor(props:Editing) {
   const {state:{workshop:w},session,booking:b,close,mutate,busy,from,go,setRange}=props
+  const manager=session.role!=='staff'
   const [date,setDate]=useState(b?.date??from)
   const [dogId,selectDog]=useState(b?.dogId??w.dogs[0]?.id??'')
+  const [priceText,setPriceText]=useState(()=>b?(b.price!=null?String(Math.round(b.price)):''):String(Math.round(w.defaultClassPrice??0)))
+  const [priceError,setPriceError]=useState('')
   const newest=w.recipes.filter(r=>!w.recipes.some(other=>r.id===other.id&&other.version>r.version))
   type Draft = Menu & { input?:string }
   const [menus,setMenus]=useState<Draft[]>(b?.menus??(newest[0]?[{recipeId:newest[0].id,version:newest[0].version,scale:1}]:[]))
@@ -490,7 +496,14 @@ export function BookingEditor(props:Editing) {
   async function save(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget))
-    const booking={id:b?.id||'',status:'planned',dogId,menus:menus.map(({recipeId,version,scale})=>({recipeId,version,scale})),...fields}
+    let priceField: { price?: number | null } = {}
+    if(manager) {
+      const parsed=validateClassPrice(priceText,true)
+      if(parsed.error) { setPriceError(parsed.error); return }
+      setPriceError('')
+      priceField={ price: parsed.value }
+    }
+    const booking={id:b?.id||'',status:'planned',dogId,menus:menus.map(({recipeId,version,scale})=>({recipeId,version,scale})),...fields,...priceField}
     if(await mutate('/api/bookings',{booking},b?'예약을 수정했어요.':'예약을 등록했어요.')) {
       close()
       if(fields.date!==from && (props.page==='home'||props.page==='calendar'||String(fields.date)<from||String(fields.date)>props.to)){
@@ -542,6 +555,10 @@ export function BookingEditor(props:Editing) {
       {conflicts.allergyNames.length>0&&<p className="warning" role="alert">알레르기 주의 · {conflicts.allergyNames.join(', ')} 포함<br/>예약 전에 보호자와 반드시 확인하세요.</p>}
       {conflicts.avoidNames.length>0&&<p className="caution" role="alert">주의 재료 · {conflicts.avoidNames.join(', ')} 포함<br/>예약 전에 보호자와 재료를 확인하세요.</p>}
       {conflicts.hasMedical&&<p className="notice">질환 · 병력 메모 확인 필요 · {dog?.medicalNote}{'\n'}참고용 기록이며 질환 적합성은 자동 판정하지 않아요.</p>}
+      {manager&&<label className="field">수업료 (원, 선택)
+        <input type="number" min={0} max={MAX_CLASS_PRICE} step={1} inputMode="numeric" placeholder="비우면 미지정" value={priceText} onChange={e=>{setPriceText(e.target.value);setPriceError('')}}/>
+      </label>}
+      {manager&&priceError&&<p role="alert" className="warning">{priceError}</p>}
       <label className="field">담당자<input required name="staff" maxLength={100} defaultValue={b?.staff??session.name}/></label>
       <label className="field">특이사항<textarea name="note" maxLength={1000} defaultValue={b?.note} rows={2} placeholder="수업 전에 확인할 내용을 남겨주세요."/></label>
       <button className="btn primary" disabled={busy}>{b?'수정 저장':'예약 저장'}</button>

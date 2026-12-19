@@ -88,11 +88,6 @@
     position: sticky;
     top: 20px;
   }
-  .consult-textarea {
-    min-height: 360px !important;
-    font-size: 16px;
-    line-height: 1.65;
-  }
 }
 
 /* 카드 공통 (1px 헤어라인 · 반경 14px 통일) */
@@ -1086,4 +1081,17 @@
 
 .consult-rec-file-input {
   display: none !important;
+}
+
+/* 1024px 이상 상담 기록 textarea 확장 (하단 배치로 기존 min-height 우선 덮어쓰기) */
+@media (min-width: 1024px) {
+  .consult .consult-textarea {
+    min-height: max(400px, 55vh) !important;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  body.consult-wide .consult .consult-textarea {
+    min-height: max(460px, 64vh) !important;
+  }
 }
