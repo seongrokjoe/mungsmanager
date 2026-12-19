@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MungsManager 디자인 시안 비교</title>
+<style>
+@font-face { font-family: 'Pretendard Variable'; src: url('shared/fonts/PretendardVariable.woff2') format('woff2-variations'); font-weight: 45 920; font-display: swap }
+:root { --bg:#FAFAF8; --ink:#141414; --mute:#5E5E5A; --line:#DEDDD7; --sel:#141414 }
+* { box-sizing: border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 'Pretendard Variable','Apple SD Gothic Neo','Malgun Gothic',sans-serif; letter-spacing:-0.01em; word-break:keep-all }
+header { padding:28px 32px 18px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px 24px; align-items:baseline; justify-content:space-between }
+h1 { margin:0; font-size:22px; font-weight:700 }
+header p { margin:0; color:var(--mute); font-size:14px }
+main { display:grid; grid-template-columns:minmax(300px,420px) 1fr; min-height:calc(100dvh - 80px) }
+ol { list-style:none; margin:0; padding:0; border-right:1px solid var(--line) }
+li { border-bottom:1px solid var(--line) }
+li button { all:unset; box-sizing:border-box; display:grid; grid-template-columns:40px 1fr; gap:2px 12px; width:100%; padding:16px 24px; cursor:pointer }
+li button:focus-visible { outline:2px solid var(--sel); outline-offset:-4px }
+li button[aria-pressed=true] { background:#fff; box-shadow:inset 3px 0 0 var(--sel) }
+.no { grid-row:span 3; font-size:22px; font-weight:300; font-variant-numeric:tabular-nums; color:var(--mute) }
+.name { font-weight:700; font-size:16px }
+.desc { color:var(--mute); font-size:13.5px }
+.meta { font-size:12px; color:var(--mute); display:flex; gap:12px }
+.meta a { color:var(--ink) }
+.stage { display:flex; flex-direction:column; min-width:0 }
+.bar { display:flex; gap:6px; padding:12px 20px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap }
+.bar button { font:inherit; font-size:13px; padding:6px 12px; border:1px solid var(--line); background:#fff; cursor:pointer; border-radius:4px; min-height:32px }
+.bar button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink) }
+.bar .open { margin-left:auto; font-size:13px; color:var(--ink) }
+.frame { flex:1; overflow:auto; padding:20px; background:#EFEEEA }
+.viewport { margin:0 auto; background:#fff; border:1px solid var(--line); transform-origin:top left; overflow:hidden }
+iframe { border:0; width:100%; height:100%; display:block }
+.empty { padding:40px; color:var(--mute) }
+@media (max-width: 900px) {
+  header { padding:20px 16px 14px }
+  main { grid-template-columns:1fr }
+  ol { border-right:0 }
+  li button { padding:14px 16px; min-height:56px }
+  .stage { display:none }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>디자인 시안 5종 비교</h1>
+  <p>같은 기능과 같은 가상 데이터(2026.12.19 기준)로 만든 시안입니다. 휴대폰에서는 시안을 눌러 바로 열어 보세요.</p>
+</header>
+<main>
+  <ol id="list"></ol>
+  <section class="stage" aria-label="미리보기">
+    <div class="bar" role="group" aria-label="미리보기 폭">
+      <button data-w="1440" data-h="900">PC 1440</button>
+      <button data-w="1280" data-h="800">LG그램 1280×800</button>
+      <button data-w="390" data-h="844">휴대폰 390×844</button>
+      <a class="open" id="open" target="_blank" rel="noopener">새 창으로 열기</a>
+    </div>
+    <div class="frame" id="frame"><div class="empty">왼쪽에서 시안을 고르세요.</div></div>
+  </section>
+</main>
+<script>
+var concepts = [
+  { id:'c1', name:'장부', en:'Ledger', desc:'종이 장부와 신문 지면. 선으로 나누고 상자를 쓰지 않음. 명조 제목, 가로 메뉴, 표 안에서 바로 고치기.', by:'Antigravity B' },
+  { id:'c2', name:'작업대', en:'Workbench', desc:'어두운 전문 업무 프로그램. 아이콘 레일 + 목록/상세 2분할, 명령 팔레트(Ctrl+K), 가장 촘촘함.', by:'Antigravity A' },
+  { id:'c3', name:'주방 보드', en:'Kitchen Board', desc:'서서 젖은 손으로 쓰는 큰 화면. 큰 글자·큰 버튼, 시간 순 타임라인, 노랑·빨강 신호색.', by:'Antigravity A' },
+  { id:'c4', name:'계절 일지', en:'Field Journal', desc:'날짜가 중심인 작업 일지. 항상 보이는 주간 띠, 비대칭 2단과 여백 메모, 전체 화면 목차.', by:'Codex' },
+  { id:'c5', name:'격자', en:'Swiss Grid', desc:'스위스 타이포그래피. 번호 목차, 12단 격자, 큰 숫자와 인라인 막대 그래프, 흑백 + 주황 한 색.', by:'Antigravity B' }
+]
+var list = document.getElementById('list'), frame = document.getElementById('frame'), open = document.getElementById('open')
+var current = null, size = { w:1440, h:900 }
+concepts.forEach(function (c, i) {
+  var li = document.createElement('li')
+  li.innerHTML = '<button type="button" aria-pressed="false"><span class="no">0' + (i + 1) + '</span><span class="name">' + c.name + ' <small style="font-weight:400;color:var(--mute)">' + c.en + '</small></span><span class="desc">' + c.desc + '</span><span class="meta"><span>제작 ' + c.by + '</span><a href="' + c.id + '/" target="_blank" rel="noopener">열기</a></span></button>'
+  li.querySelector('button').addEventListener('click', function (e) {
+    if (e.target.tagName === 'A') return
+    if (matchMedia('(max-width: 900px)').matches) { location.href = c.id + '/'; return }
+    select(c)
+  })
+  list.appendChild(li)
+})
+function select(c) {
+  current = c
+  list.querySelectorAll('button').forEach(function (b, i) { b.setAttribute('aria-pressed', concepts[i] === c) })
+  open.href = c.id + '/'
+  render()
+}
+function render() {
+  if (!current) return
+  var avail = frame.clientWidth - 40, scale = Math.min(1, avail / size.w)
+  frame.innerHTML = '<div class="viewport" style="width:' + size.w + 'px;height:' + size.h + 'px;transform:scale(' + scale + ')"><iframe title="' + current.name + ' 시안" src="' + current.id + '/"></iframe></div>'
+  frame.firstChild.style.marginBottom = (size.h * scale - size.h) + 'px'
+  if (scale < 1) frame.firstChild.style.marginLeft = '0'
+}
+document.querySelectorAll('.bar button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    size = { w: +b.dataset.w, h: +b.dataset.h }
+    document.querySelectorAll('.bar button').forEach(function (x) { x.setAttribute('aria-pressed', x === b) })
+    render()
+  })
+})
+document.querySelector('.bar button').setAttribute('aria-pressed', 'true')
+addEventListener('resize', render)
+</script>
+</body>
+</html>
