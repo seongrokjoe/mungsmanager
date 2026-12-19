@@ -46,7 +46,7 @@ Orca에 Codex(기본값), Claude, Antigravity가 설치되어 있습니다. 협�
 - 병렬 서버: 작업자 API는 `ASPNETCORE_URLS=http://127.0.0.1:52xx`와 빈 `MUNGS_DATA_DIR`로 `server\bin\Debug\net10.0\Mungs.dll`을 실행합니다. 웹은 `MUNGS_API`를 지정해 vite를 51xx에서 실행합니다. main 폴더에서는 Release 빌드를 하지 않습니다. 5188 체험 서버가 `server/bin/Release` DLL을 잠그기 때문입니다.
 - 계정: `orca account list --json`의 rateLimits로 한도를 봅니다. Codex 한도가 차면 `orca account select --agent codex --account <id>`로 다른 계정을 고른 뒤 같은 워크트리에서 `orca agent launch --agent codex --worktree id:<worktreeId> --prompt <이어서 할 일>`로 재개합니다. 계정 선택은 새로 실행하는 에이전트에만 적용됩니다.
 - Orca 재시작 복구(2026-12-19 경험): 재시작하면 채팅 에이전트가 응답 도중 멈추고 Codex 활성 계정이 기본값으로 돌아갈 수 있습니다. `orca agent list`와 각 워크트리의 `git status`로 커밋 전 변경을 확인하고, 계정을 다시 고른 뒤 `orca agent send <세션> --text "<이어서 할 일>"`로 같은 세션에 재개를 지시합니다. 체험 서버 터미널은 PowerShell로 복원되므로 `.\Start.cmd`로 다시 실행합니다.
-- 중간 점검 시점(2026-12-19 07시): main은 v10까지 병합된 상태이며 진행 중인 작업자 작업은 없습니다. 재개할 때는 TASKS의 '중간 점검 이후 후보'에서 시작합니다.
+- 2026-12-19 현장 사용성 개편 후: main은 v12까지 병합된 상태(6f15851 이후)이며 진행 중인 작업자 작업은 없습니다. 요구 10번(AI 에이전트)은 [AI_PLAN](AI_PLAN.md)을 사용자와 상의한 뒤 착수합니다. 작업자 세션: Codex 25a42f5d(codex-profiles-v8), Antigravity 5e7b5234(ag-consult-page, 캘린더·수업 진행·생산·주문·정산), Antigravity cc167b65(ag-redesign, 목록형 화면·재고·레시피·고객·구매처).
 
 운영 모드 실행과 PostgreSQL 이관 절차는 [DEPLOYMENT](DEPLOYMENT.md)를 따릅니다. 체험 실행(Start.cmd)은 환경을 지정하지 않으므로 기존처럼 체험 PIN(1111/2222/3333)으로 동작합니다.
 
