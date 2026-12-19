@@ -1,15 +1,10 @@
-/* 수업 진행(상담) 화면 — styles.css 디자인 토큰 기반, 미니멀·헤어라인 규칙 통일 */
+/* 장부(Ledger) 디자인 시스템 — 수업 진행(상담) 화면 (Consult.tsx + consult.css)
+   상자·그림자·큰 라운드 금지, 가로 괘선과 세로 신문 다단 괘선, 명조 제목, 점+글자 상태 */
+
 .consult {
-  --c-xs: 4px;
-  --c-sm: 8px;
-  --c-md: 14px;
-  --c-lg: 20px;
-  --c-r: var(--radius-md, 12px);
-  --c-r-sm: var(--radius-sm, 10px);
-  --c-r-lg: var(--radius-lg, 14px);
   display: flex;
   flex-direction: column;
-  gap: var(--c-md);
+  gap: var(--space-5);
   min-width: 0;
 }
 
@@ -18,19 +13,21 @@
   font-feature-settings: 'tnum' 1;
 }
 
-/* 상단 예약 선택 바 */
+/* 상단 예약 선택 바 (상자 없이 하단 괘선) */
 .consult-bar {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 20px;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-4);
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
 }
 
 .consult-bar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -38,185 +35,214 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: -0.01em;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.consult-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .consult-select-row {
   display: flex;
   align-items: center;
-  gap: var(--c-sm);
+  gap: var(--space-2);
 }
 
 .consult-select {
-  min-height: 46px;
-  font-size: 15px;
+  min-height: 40px;
+  font-size: var(--text-base);
   font-weight: 600;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--c-r-sm);
-  background-color: var(--surface);
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background-color: transparent;
   color: var(--ink);
-  padding: 10px 12px;
+  padding: 6px 2px;
 }
 
-/* 1024px 이상 넓은 2단 레이아웃 (왼쪽: 예약·강아지·주의·영양·계량 / 오른쪽: 큰 상담 기록·녹음) */
+/* 1024px 이상 넓은 2단 신문 레이아웃 (세로 괘선 분할) */
 .consult-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-5);
   align-items: start;
 }
 
 .consult-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-5);
   min-width: 0;
 }
 
 @media (min-width: 1024px) {
   .consult-grid {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
-    gap: 20px;
+    gap: 0;
   }
-  .consult-col {
-    gap: 18px;
+  .consult-col:first-child {
+    padding-right: 28px;
+    border-right: 1px solid var(--rule);
   }
   .consult-col-notes {
+    padding-left: 28px;
     position: sticky;
-    top: 20px;
+    top: 72px;
   }
 }
 
-/* 카드 공통 (1px 헤어라인 · 반경 14px 통일) */
+/* 구역 공통 (상자·그림자 제거, 괘선 구획) */
 .consult-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--c-r-lg);
-  box-shadow: var(--shadow);
-  padding: 20px;
+  gap: var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: none;
+  padding: 0 0 var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.consult-col > .consult-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 .consult-section-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-2);
+  border-bottom: 1.5px solid var(--ink);
 }
 
 .consult-section-title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 16px;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
 .consult-section-title svg {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 /* 강아지 · 고객 프로필 */
 .consult-dog-head {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .consult-dog-name {
-  font-size: 22px;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
   font-weight: 700;
   line-height: 1.25;
-  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
 .consult-dog-owner {
-  font-size: 15px;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   font-weight: 500;
-  color: var(--muted);
+  color: var(--ink-muted);
   margin-left: 6px;
 }
 
 .consult-meta-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .consult-meta-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 11px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--c-r-sm);
-  background: var(--paper);
+  gap: 3px;
+  padding: 9px 10px;
+  border-right: 1px solid var(--rule-light);
+  border-bottom: 1px solid var(--rule-light);
+  background: transparent;
   min-width: 0;
 }
 
+.consult-meta-item:nth-child(even) {
+  border-right: 0;
+}
+
+.consult-meta-item:nth-last-child(-n+2) {
+  border-bottom: 0;
+}
+
 .consult-meta-item span {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: var(--ink-muted);
 }
 
 .consult-meta-item strong {
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 650;
   color: var(--ink);
 }
 
-/* 주의 재료 영역 (절제된 위험 표면 + 모노톤 칩) */
+/* 주의 재료 영역 (좌측 주홍 굵은 선 + 옅은 주홍 바탕, 상자 테두리 없음) */
 .consult-avoid-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--c-r);
-  border: 1px solid var(--danger-line);
-  background: var(--danger-soft);
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border-left: 3px solid var(--vermilion);
+  background: var(--vermilion-tint);
 }
 
 .consult-avoid-label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--clay);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  color: var(--vermilion);
 }
 
 .consult-chip-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px 14px;
 }
 
 .consult-avoid-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--danger-line);
-  line-height: 1.35;
+  padding: 0;
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  background: transparent;
+  color: var(--vermilion);
+  border: 0;
+  line-height: 1.4;
 }
 
 .consult-avoid-chip::before {
@@ -224,52 +250,47 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--clay);
+  background: var(--vermilion);
   flex-shrink: 0;
 }
 
 .consult-avoid-chip.caution {
-  background: var(--surface);
-  color: var(--ink-secondary);
-  border-color: var(--warn-line);
+  color: var(--amber);
 }
 
 .consult-avoid-chip.caution::before {
-  background: var(--warn);
+  background: var(--amber);
 }
 
 .consult-avoid-chip.muted {
-  background: var(--surface);
-  color: var(--muted);
-  border-color: var(--line);
+  color: var(--ink-muted);
   font-weight: 500;
 }
 
 .consult-avoid-chip.muted::before {
-  background: var(--line-strong);
+  background: var(--rule);
 }
 
 /* 메모 / 특이사항 */
 .consult-note-blocks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .consult-info-line {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  border-radius: var(--c-r-sm);
+  gap: 3px;
+  padding: 8px 0 8px 10px;
+  border-left: 2px solid var(--rule);
+  background: transparent;
 }
 
 .consult-info-line span {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  color: var(--ink-muted);
 }
 
 .consult-info-line p {
@@ -283,32 +304,31 @@
 .consult-history-group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .consult-history-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .consult-history-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  color: var(--ink-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .consult-history-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--c-r-sm);
-  background: var(--surface);
-  overflow: hidden;
 }
 
 .consult-history-list li {
@@ -316,19 +336,15 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
-  font-size: 13px;
-  border-top: 1px solid var(--line);
-}
-
-.consult-history-list li:first-child {
-  border-top: 0;
+  padding: 8px 2px;
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--rule-light);
 }
 
 .consult-history-date {
   font-size: 12px;
   font-weight: 550;
-  color: var(--muted);
+  color: var(--ink-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -340,45 +356,41 @@
 }
 
 .consult-empty-hint {
-  font-size: 13px;
-  color: var(--muted);
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  border-radius: var(--c-r-sm);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  padding: 8px 0;
 }
 
 /* 체중 스테퍼 */
 .consult-weight-row {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .consult-step-btn {
-  min-width: 58px;
-  min-height: 48px;
+  min-width: 56px;
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: var(--c-r-sm);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--ink);
+  background: transparent;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 650;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   flex-shrink: 0;
-  transition: background-color 0.14s, border-color 0.14s;
+  transition: background-color 0.12s ease;
 }
 
 @media (hover: hover) {
   .consult-step-btn:not(:disabled):hover,
   .consult-chip-btn:not(.selected):not(:disabled):hover,
   .consult-quick-booking:hover {
-    background: var(--surface-subtle);
-    border-color: var(--muted-faint);
+    background: var(--paper-deep);
   }
 }
 
@@ -391,23 +403,25 @@
 }
 
 .consult-weight-input {
-  min-height: 48px !important;
+  min-height: 44px !important;
+  font-family: var(--font-serif);
   font-size: 22px !important;
   font-weight: 700 !important;
-  text-align: center;
-  padding: 8px 36px !important;
-  border: 1px solid var(--line-strong) !important;
-  border-radius: var(--c-r-sm) !important;
-  background: var(--surface) !important;
+  text-align: center !important;
+  padding: 6px 34px !important;
+  border: 0 !important;
+  border-bottom: 1.5px solid var(--ink) !important;
+  border-radius: var(--radius) !important;
+  background: transparent !important;
   color: var(--ink) !important;
 }
 
 .consult-weight-unit {
   position: absolute;
-  right: 12px;
-  font-size: 13px;
+  right: 8px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ink-muted);
   pointer-events: none;
 }
 
@@ -415,37 +429,35 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding: 10px 12px;
-  border-radius: var(--c-r-sm);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  font-size: 13px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-light);
+  font-size: var(--text-sm);
 }
 
 .consult-delta-val {
-  font-weight: 650;
-  color: var(--pine);
+  font-weight: 700;
+  color: var(--verdigris);
 }
 
 .consult-delta-val.neg {
-  color: var(--clay);
+  color: var(--vermilion);
 }
 
 .consult-delta-val.zero {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
-/* 제안 배수 박스 */
+/* 제안 배수 구역 */
 .consult-suggest-box {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--c-r);
-  border: 1px solid var(--line);
-  background: var(--mint);
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border-left: 3px solid var(--verdigris);
+  background: var(--verdigris-tint);
 }
 
 .consult-suggest-list {
@@ -458,33 +470,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   font-size: 14px;
-  padding: 3px 0;
+  padding: 2px 0;
 }
 
 .consult-suggest-arrow {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-weight: 650;
-  color: var(--pine);
+  font-weight: 700;
+  color: var(--verdigris);
   white-space: nowrap;
 }
 
 .consult-disclaimer {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-muted);
   line-height: 1.5;
 }
 
-/* 메뉴별 배수 카드 */
+/* 메뉴별 배수 */
 .consult-menu-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
 }
 
 .consult-menu-block:first-of-type {
@@ -496,70 +508,72 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .consult-menu-title {
-  font-size: 15px;
+  font-family: var(--font-serif);
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink);
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
+  align-items: baseline;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .consult-ver-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 2px 8px;
-  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .consult-scale-controls {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .consult-quick-chips {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  border: 1px solid var(--ink);
 }
 
 .consult-chip-btn {
-  min-height: 44px;
-  border-radius: var(--c-r-sm);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
+  min-height: 40px;
+  border-radius: var(--radius);
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: transparent;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.consult-chip-btn:last-child {
+  border-right: 0;
 }
 
 .consult-chip-btn.selected {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: var(--surface);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .consult-scale-direct {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -567,33 +581,33 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
 .consult-scale-input-group input[type='number'] {
-  width: 88px;
-  min-height: 44px;
-  text-align: center;
-  font-size: 16px;
+  width: 84px;
+  min-height: 36px;
+  text-align: right;
+  font-size: 15px;
   font-weight: 650;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--c-r-sm);
-  background: var(--surface);
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--ink);
-  padding: 6px 8px;
+  padding: 4px 4px;
 }
 
-/* 재료량 표 */
+/* 재료량 장부 표 (세로선 없음, 가로 괘선만) */
 .consult-table {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--c-r-sm);
-  background: var(--surface);
-  overflow: hidden;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: transparent;
   font-variant-numeric: tabular-nums;
 }
 
@@ -602,8 +616,9 @@
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(0, 0.95fr) minmax(0, 0.95fr);
   align-items: center;
   gap: 6px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
+  min-height: var(--row-h);
+  padding: 7px 4px;
+  border-top: 1px solid var(--rule-light);
   font-size: 14px;
 }
 
@@ -612,11 +627,17 @@
 }
 
 .consult-table-head {
-  background: var(--surface-subtle);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  padding-block: 8px;
+  background: transparent;
+  border-bottom: 1px solid var(--ink);
+  font-size: var(--text-xs);
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  color: var(--ink-muted);
+  padding-block: 7px;
+}
+
+.consult-table-head + .consult-table-row {
+  border-top: 0;
 }
 
 .consult-table-row > :not(:first-child) {
@@ -625,13 +646,13 @@
 
 .consult-table-row.is-avoid,
 .consult-table-row.is-over {
-  background: var(--danger-soft);
+  background: var(--vermilion-tint);
 }
 
 .consult-ing-name {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
   font-weight: 600;
   color: var(--ink);
@@ -641,13 +662,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--surface);
-  color: var(--clay);
-  border: 1px solid var(--danger-line);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--vermilion);
   white-space: nowrap;
 }
 
@@ -656,7 +676,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--clay);
+  background: var(--vermilion);
   flex-shrink: 0;
 }
 
@@ -667,40 +687,40 @@
 
 .consult-delta-pos {
   font-weight: 650;
-  color: var(--pine);
+  color: var(--verdigris);
 }
 
 .consult-delta-neg {
   font-weight: 650;
-  color: var(--clay);
+  color: var(--vermilion);
 }
 
 .consult-delta-zero {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .consult-stock-over {
-  color: var(--clay);
+  color: var(--vermilion);
   font-weight: 700;
 }
 
-/* 합계 하단 재료비 & 저장 바 */
+/* 합계 하단 재료비 (이중선 위 합계 행) */
 .consult-cost-strip {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: var(--c-r-sm);
-  background: var(--paper);
-  border: 1px solid var(--line);
+  padding: 10px 2px;
+  border-top: 3px double var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: transparent;
 }
 
 .consult-cost-strip strong {
+  font-family: var(--font-serif);
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.025em;
   color: var(--ink);
 }
 
@@ -710,67 +730,71 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: var(--c-r);
-  border: 1px solid var(--line);
-  background: var(--mint);
+  padding: 10px 12px;
+  border-left: 3px solid var(--verdigris);
+  background: var(--verdigris-tint);
 }
 
 .consult-save-bar p {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--pine);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--verdigris);
 }
 
 /* 상담 노트 & AI 정리 */
 .consult-textarea {
-  min-height: 164px !important;
-  font-size: 16px !important;
-  line-height: 1.65 !important;
-  padding: 12px 14px !important;
-  border: 1px solid var(--line-strong) !important;
-  border-radius: var(--c-r-sm) !important;
+  min-height: 180px !important;
+  font-size: 15.5px !important;
+  line-height: 1.72 !important;
+  padding: 12px 10px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--rule) !important;
+  border-bottom: 1.5px solid var(--ink) !important;
+  border-radius: var(--radius) !important;
   background: var(--surface) !important;
   color: var(--ink) !important;
+}
+
+.consult-textarea:focus {
+  border-bottom: 2px solid var(--vermilion) !important;
 }
 
 .consult-note-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .consult-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .consult-actions .btn {
-  min-height: 46px;
+  min-height: 44px;
   font-size: 14px;
 }
 
-/* 요약 카드 */
+/* 요약 구역 */
 .consult-summary-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
-  border-radius: var(--c-r);
-  border: 1px solid var(--line);
-  background: var(--surface-subtle);
+  padding: 12px 14px;
+  border-left: 3px solid var(--ink);
+  background: var(--paper-deep);
 }
 
 .consult-summary-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -786,13 +810,12 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--c-r);
-  border: 1px solid var(--danger-line);
-  background: var(--danger-soft);
-  color: var(--clay);
-  font-size: 13px;
-  font-weight: 550;
+  padding: 10px 12px;
+  border-left: 3px solid var(--vermilion);
+  background: var(--vermilion-tint);
+  color: var(--vermilion);
+  font-size: var(--text-sm);
+  font-weight: 600;
   line-height: 1.5;
 }
 
@@ -807,17 +830,20 @@
   align-items: center;
   text-align: center;
   gap: 14px;
-  padding: 28px 20px;
+  padding: 28px 16px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .consult-empty-card h2 {
-  font-size: 18px;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
   color: var(--ink);
 }
 
 .consult-empty-card p {
   font-size: 14px;
-  color: var(--muted);
+  color: var(--ink-muted);
   max-width: 420px;
 }
 
@@ -826,7 +852,7 @@
   max-width: 520px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border-top: 1px solid var(--ink);
   text-align: left;
 }
 
@@ -834,29 +860,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--c-sm);
-  padding: 13px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--c-r-sm);
-  background: var(--surface);
+  gap: var(--space-2);
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--rule-light);
+  background: transparent;
   text-align: left;
   width: 100%;
-  min-height: 52px;
-  transition: background-color 0.14s, border-color 0.14s;
+  min-height: 48px;
 }
 
-/* 모노톤 상태 칩 + 색 점 */
+/* 상태: 점 + 글자 (배지 상자 없음) */
 .consult-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
-  border: 1px solid var(--line);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--verdigris);
   white-space: nowrap;
   line-height: 1.35;
 }
@@ -866,110 +889,45 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--pine);
+  background: var(--verdigris);
   flex-shrink: 0;
 }
 
 .consult-status-pill.dirty,
 .consult-status-pill.cancelled {
-  color: var(--ink);
+  color: var(--vermilion);
 }
 
 .consult-status-pill.dirty::before,
 .consult-status-pill.cancelled::before {
-  background: var(--clay);
+  background: var(--vermilion);
 }
 
-/* 모바일(700px / 480px / 375px) 미세 조정 */
-@media (max-width: 700px) {
-  .consult-bar,
-  .consult-card {
-    padding: 16px;
-  }
-}
-
-@media (max-width: 480px) {
-  .consult-meta-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .consult-table-row {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.78fr) minmax(0, 0.92fr) minmax(0, 0.95fr);
-    padding: 9px 8px;
-    font-size: 13px;
-  }
-  .consult-table-head {
-    font-size: 11px;
-  }
-  .consult-quick-chips {
-    gap: 5px;
-  }
-  .consult-chip-btn {
-    font-size: 13px;
-    min-height: 44px;
-  }
-  .consult-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 375px) {
-  .consult-bar,
-  .consult-card {
-    padding: 14px;
-  }
-  .consult-dog-name {
-    font-size: 20px;
-  }
-  .consult-weight-input {
-    font-size: 19px !important;
-    padding-inline: 30px !important;
-  }
-  .consult-step-btn {
-    min-width: 50px;
-    padding: 0 8px;
-    font-size: 14px;
-  }
-  .consult-table-row {
-    font-size: 12px;
-    padding: 8px 6px;
-    gap: 4px;
-  }
-}
-
-/* v11 넓게 보기 토글 & 상담 녹음 */
-.consult-bar-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
+/* 넓게 보기 토글 & 상담 녹음 */
 .consult-wide-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink-secondary);
-  font-size: 13px;
+  border-radius: var(--radius);
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .consult-wide-btn:hover {
-  background: var(--surface-subtle);
-  color: var(--ink);
+  background: var(--paper-deep);
 }
 
 .consult-wide-btn.active {
-  border-color: var(--pine);
-  background: var(--mint);
-  color: var(--pine);
+  background: var(--ink);
+  color: var(--paper);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 899px) {
   .consult-wide-btn {
     display: none;
   }
@@ -979,18 +937,18 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: var(--paper);
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
 }
 
 .consult-rec-box.is-recording {
-  border-color: var(--danger-line);
-  background: var(--danger-soft);
+  padding: 12px;
+  border-left: 3px solid var(--vermilion);
+  background: var(--vermilion-tint);
 }
 
 .consult-rec-top {
@@ -1012,7 +970,7 @@
 }
 
 .consult-rec-status.live {
-  color: var(--clay);
+  color: var(--vermilion);
 }
 
 @keyframes consultPulse {
@@ -1021,10 +979,10 @@
 }
 
 .consult-rec-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--clay);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--vermilion);
   animation: consultPulse 1.1s ease-in-out infinite;
   flex-shrink: 0;
 }
@@ -1036,28 +994,26 @@
 }
 
 .consult-rec-controls .btn {
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .consult-rec-consent {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .consult-rec-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .consult-rec-item {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--surface);
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--rule-light);
+  background: transparent;
   min-width: 0;
   max-width: 100%;
 }
@@ -1068,7 +1024,7 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .consult-rec-item audio {
@@ -1083,15 +1039,38 @@
   display: none !important;
 }
 
-/* 1024px 이상 상담 기록 textarea 확장 (하단 배치로 기존 min-height 우선 덮어쓰기) */
+/* 1024px 이상 상담 기록 textarea 확장 */
 @media (min-width: 1024px) {
   .consult .consult-textarea {
     min-height: max(400px, 55vh) !important;
-    font-size: 16px;
-    line-height: 1.65;
+    font-size: 15.5px;
+    line-height: 1.72;
   }
 
   body.consult-wide .consult .consult-textarea {
     min-height: max(460px, 64vh) !important;
+  }
+}
+
+@media (max-width: 899px) {
+  .consult-step-btn,
+  .consult-chip-btn,
+  .consult-rec-controls .btn,
+  .consult-scale-input-group input[type='number'] {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .consult-table-row {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.78fr) minmax(0, 0.92fr) minmax(0, 0.95fr);
+    padding: 8px 2px;
+    font-size: 13px;
+  }
+  .consult-table-head {
+    font-size: 11px;
+  }
+  .consult-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
