@@ -25,7 +25,7 @@
 
 Orca에서 현재 작업 폴더를 인식하며 Codex가 기본 에이전트입니다. ChatGPT 로그인 상태를 확인했습니다. 전역 Git 대신 dev.cmd가 기존 Codex 런타임의 Git을 보완합니다. 서버 의존성은 .tools/dotnet, 프런트엔드는 .tools/node에 있습니다. 사용자 계정이나 시스템 PATH를 변경할 필요가 없습니다.
 
-최초 로컬 소스 커밋은 `958aa10`입니다. Orca 프로젝트의 기본 참조는 main입니다. 아직 원격 저장소가 없습니다.
+최초 로컬 소스 커밋은 `958aa10`입니다. Orca 프로젝트의 기본 참조는 main입니다. 원격 저장소는 https://github.com/seongrokjoe/mungsmanager (main)입니다. 작업자 브랜치는 모두 main에 병합되어 main만 올립니다.
 
 Orca에서 branch와 head가 비어 보이고 워크트리 생성이 `spawn C:\WINDOWS\System32\git ENOENT`로 실패한 원인은 시스템 PATH에 Git이 없었기 때문입니다. 2026-12-18에 사용자 승인을 받아 winget으로 Git for Windows 2.56.1을 설치했고 `C:\Program Files\Git\cmd`가 시스템 PATH에 등록되었습니다. Orca는 시작할 때의 PATH를 사용하므로 설치 후 Orca를 다시 시작해야 반영됩니다.
 
@@ -47,6 +47,26 @@ Orca에 Codex(기본값), Claude, Antigravity가 설치되어 있습니다. 협�
 - 계정: `orca account list --json`의 rateLimits로 한도를 봅니다. Codex 한도가 차면 `orca account select --agent codex --account <id>`로 다른 계정을 고른 뒤 같은 워크트리에서 `orca agent launch --agent codex --worktree id:<worktreeId> --prompt <이어서 할 일>`로 재개합니다. 계정 선택은 새로 실행하는 에이전트에만 적용됩니다.
 - Orca 재시작 복구(2026-12-19 경험): 재시작하면 채팅 에이전트가 응답 도중 멈추고 Codex 활성 계정이 기본값으로 돌아갈 수 있습니다. `orca agent list`와 각 워크트리의 `git status`로 커밋 전 변경을 확인하고, 계정을 다시 고른 뒤 `orca agent send <세션> --text "<이어서 할 일>"`로 같은 세션에 재개를 지시합니다. 체험 서버 터미널은 PowerShell로 복원되므로 `.\Start.cmd`로 다시 실행합니다.
 - 2026-12-19 현장 사용성 개편 후: main은 v12까지 병합된 상태(6f15851 이후)이며 진행 중인 작업자 작업은 없습니다. 요구 10번(AI 에이전트)은 [AI_PLAN](AI_PLAN.md)을 사용자와 상의한 뒤 착수합니다. 작업자 세션: Codex 25a42f5d(codex-profiles-v8), Antigravity 5e7b5234(ag-consult-page, 캘린더·수업 진행·생산·주문·정산), Antigravity cc167b65(ag-redesign, 목록형 화면·재고·레시피·고객·구매처).
+
+## 다른 PC에서 이어가기 (2026-12-23 기준)
+
+1. Git for Windows를 설치하고 `git clone https://github.com/seongrokjoe/mungsmanager.git`로 받습니다. Orca를 쓰면 Git 설치 후 Orca를 다시 시작합니다.
+2. `Start.cmd`를 실행하면 `.tools`에 .NET 10 SDK와 Node.js를 받고 웹·서버를 빌드한 뒤 5188에서 체험 서버를 띄웁니다. 체험 DB는 처음 실행할 때 가상 데이터로 새로 만들어집니다. 기존 PC의 DB는 Git에 없고 옮길 필요도 없습니다.
+3. 검증: `.\.tools\dotnet\dotnet.exe test -c Release`, `web`에서 `npx tsc --noEmit`, `npx vitest run`(109개), `npm.cmd run build`.
+4. 외부 검토 링크는 `powershell -ExecutionPolicy Bypass -File scripts\review-up.ps1`로 띄웁니다. cloudflared는 Git에 없으므로 `.tools/cloudflared/cloudflared.exe`에 따로 받아 둡니다. 검토 인스턴스는 항상 새 가상 데이터만 씁니다.
+5. Codex·Antigravity 작업자 세션과 Orca 메일 기록은 PC마다 따로 있어 옮겨지지 않습니다. 새 PC에서는 `orca worktree create`로 작업자를 다시 만들고 이 문서와 [디자인 시스템](DESIGN_SYSTEM.md)을 기준으로 지시합니다. 커밋 작성자는 `-c user.name=<Agent> -c user.email=<agent>@localhost`로 지정합니다.
+
+### 현재 상태
+
+- 요구 1~9번, 알림 1단계(v13), 장부(Ledger) 디자인 전체 적용, 메뉴 이름 변경(재료 준비, 업무 정리), 생산이 없을 때 생산 표시 숨김까지 main에 반영했습니다.
+- 남은 화면 다듬기: 홈 "확인할 알림" 분홍 상자(tasks.css), 모바일 재고 화면 상단 빈 줄, 제목용 명조 글꼴 대체.
+
+### 사용자가 정한 원칙 (계속 적용)
+
+- 확인 단계마다 PC 연결 없이 휴대폰에서 열리는 외부 링크를 함께 전달합니다. 127.0.0.1 주소나 PC 화면의 QR은 쓰지 않습니다.
+- AI 2~7단계(녹음 분석, 음성 재고, 비서, 클라우드 배포, 스마트스토어, 장바구니 자동화)는 사용자가 시작하라고 할 때까지 착수하지 않습니다. 결정 사항은 [AI_PLAN](AI_PLAN.md)과 [DECISIONS](DECISIONS.md)를 따릅니다. 장바구니 자동화는 결제를 절대 자동으로 하지 않습니다.
+- **실제 레시피·고객 정보는 AI 도구에 전달하지 않습니다.** 채팅, 저장소, 스크린숏, 검토 링크 어디에도 넣지 않습니다. 이 저장소는 공개 저장소이므로 코드와 가상 데이터만 올립니다.
+- 사용자 답을 기다리는 결정: (1) 실제 데이터 입력 방법(엑셀 양식+가져오기 추천, 또는 앱 직접 입력), (2) 실제 데이터 DB 암호화 여부. 답을 받기 전에는 실제 데이터 작업을 시작하지 않습니다.
 
 운영 모드 실행과 PostgreSQL 이관 절차는 [DEPLOYMENT](DEPLOYMENT.md)를 따릅니다. 체험 실행(Start.cmd)은 환경을 지정하지 않으므로 기존처럼 체험 PIN(1111/2222/3333)으로 동작합니다.
 
